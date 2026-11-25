@@ -1,0 +1,47 @@
+diff -ruN a/packages/WalletEngine/Package.swift b/packages/WalletEngine/Package.swift
+--- a/packages/WalletEngine/Package.swift	2026-11-24 22:04:04
++++ b/packages/WalletEngine/Package.swift	2026-11-24 22:04:04
+@@ -11,13 +11,9 @@
+             targets: ["WalletEngineFFI"]),
+     ],
+     targets: [
+-        .binaryTarget(
+-            name: "wallet_engineFFI",
+-            path: "wallet_engineFFI.xcframework"
+-        ),
+         .target(
+             name: "WalletEngineFFI",
+-            dependencies: ["wallet_engineFFI"],
++            dependencies: [],
+             swiftSettings: [
+                 .swiftLanguageMode(.v6),
+             ],
+diff -ruN a/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift b/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift
+--- a/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift	2026-11-24 22:04:04
++++ b/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift	2026-11-24 22:04:04
+@@ -18,9 +18,6 @@
+         .package(name: "WebProxyTransport", path: "../WebProxyTransport"),
+     ],
+     targets: [
+-        .binaryTarget(
+-            name: "MTProtoEngineFFI",
+-            path: "MTProtoEngineFFI.xcframework"),
+         .target(
+             name: "MTProtoRustEngineMapping",
+             dependencies: [],
+@@ -28,7 +25,6 @@
+         .target(
+             name: "MTProtoRustEngine",
+             dependencies: [
+-                "MTProtoEngineFFI",
+                 "MTProtoRustEngineMapping",
+                 .product(name: "TelegramCore", package: "TelegramCore", condition: nil),
+                 .product(name: "MtProtoKit", package: "MtProtoKit", condition: nil),
+@@ -44,7 +40,6 @@
+             name: "MTProtoRustEngineTests",
+             dependencies: [
+                 "MTProtoRustEngine",
+-                "MTProtoEngineFFI",
+                 "MTProtoRustEngineMapping",
+                 .product(name: "TelegramCore", package: "TelegramCore", condition: nil),
+                 .product(name: "MtProtoKit", package: "MtProtoKit", condition: nil),

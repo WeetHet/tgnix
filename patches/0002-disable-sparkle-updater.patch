@@ -1,0 +1,143 @@
+diff -ruN a/Telegram-Mac/app/AppDelegate.swift b/Telegram-Mac/app/AppDelegate.swift
+--- a/Telegram-Mac/app/AppDelegate.swift	2026-11-24 21:00:34
++++ b/Telegram-Mac/app/AppDelegate.swift	2026-11-24 21:00:34
+@@ -1174,7 +1174,7 @@
+                                 self.executeUrlAfterLogin = nil
+                                 execute(inapp: inApp(for: executeUrlAfterLogin.nsstring, context: context.context))
+                             }
+-                            #if !APP_STORE
++                            #if !APP_STORE && !NO_SPARKLE
+                             networkDisposable.set((context.context.account.postbox.preferencesView(keys: [PreferencesKeys.networkSettings]) |> delay(5.0, queue: Queue.mainQueue()) |> deliverOnMainQueue).start(next: { settings in
+                                 let settings = settings.values[PreferencesKeys.networkSettings]?.get(NetworkSettings.self)
+                                 
+@@ -1240,7 +1240,7 @@
+                                     window.makeKeyAndOrderFront(nil)
+                                     showModal(with: context.modal, for: window, animated: presentAuthAnimated)
+                                     
+-                                    #if !APP_STORE
++                                    #if !APP_STORE && !NO_SPARKLE
+                                     networkDisposable.set((context.account.postbox.preferencesView(keys: [PreferencesKeys.networkSettings]) |> delay(5.0, queue: Queue.mainQueue()) |> deliverOnMainQueue).start(next: { settings in
+                                         let settings = settings.values[PreferencesKeys.networkSettings]?.get(NetworkSettings.self)
+                                         
+@@ -1349,7 +1349,7 @@
+ 
+ 
+     @IBAction func checkForUpdates(_ sender: Any) {
+-        #if !APP_STORE
++        #if !APP_STORE && !NO_SPARKLE
+             showModal(with: InputDataModalController(AppUpdateViewController()), for: window)
+             #if STABLE
+                 if let context = self.contextValue?.context {
+@@ -1364,7 +1364,7 @@
+     }
+     
+     override func awakeFromNib() {
+-        #if APP_STORE
++        #if APP_STORE || NO_SPARKLE
+         if let menu = NSApp.mainMenu?.item(at: 0)?.submenu, let sparkleItem = menu.item(withTag: 1000) {
+             menu.removeItem(sparkleItem)
+         }
+@@ -1386,7 +1386,7 @@
+     
+     
+     @objc func checkUpdates() {
+-        #if !APP_STORE
++        #if !APP_STORE && !NO_SPARKLE
+         showModal(with: InputDataModalController(AppUpdateViewController()), for: window)
+         #endif
+     }
+@@ -1436,7 +1436,7 @@
+     private func crashRecoveryUpdate() -> CrashRecoveryUpdate {
+         #if APP_STORE
+         return .appStore
+-        #elseif GITHUB || DEBUG
++        #elseif GITHUB || DEBUG || NO_SPARKLE
+         return .website
+         #else
+         return .updater(crashRecoveryUpdater())
+@@ -1672,7 +1672,7 @@
+             clearCrashMarker(folder: containerUrl)
+         }
+         
+-        #if !APP_STORE
++        #if !APP_STORE && !NO_SPARKLE
+             updateAppIfNeeded()
+         #endif
+         
+diff -ruN a/Telegram-Mac/app/MainViewController.swift b/Telegram-Mac/app/MainViewController.swift
+--- a/Telegram-Mac/app/MainViewController.swift	2026-11-24 21:00:34
++++ b/Telegram-Mac/app/MainViewController.swift	2026-11-24 21:00:34
+@@ -6,7 +6,7 @@
+ import SwiftSignalKit
+ import KeyboardKey
+ 
+-#if !APP_STORE
++#if !APP_STORE && !NO_SPARKLE
+ import Sparkle
+ import FoundationUtils
+ #endif
+@@ -163,7 +163,7 @@
+     }
+     private var parentSize: NSSize = .zero
+     private let stateDisposable = MetaDisposable()
+-    #if !APP_STORE
++    #if !APP_STORE && !NO_SPARKLE
+     private var appcastItem: SUAppcastItem? {
+         didSet {
+             
+@@ -227,7 +227,7 @@
+             execute(inapp: inAppLink.external(link: itunesAppLink, false))
+             control.isHidden = true
+         }, for: .Click)
+-        #else
++        #elseif !NO_SPARKLE
+         disposable.set((appUpdateStateSignal |> deliverOnMainQueue).start(next: { [weak self] state in
+             switch state.loadingState {
+             case let .readyToInstall(item):
+@@ -252,7 +252,7 @@
+     
+     override func updateLocalizationAndTheme(theme: PresentationTheme) {
+         super.updateLocalizationAndTheme(theme: theme)
+-        #if !APP_STORE
++        #if !APP_STORE && !NO_SPARKLE
+         let item = self.appcastItem
+         self.appcastItem = item
+         #endif
+diff -ruN a/Telegram-Mac/packages-integration/hooks/SettingsHooksInstall.swift b/Telegram-Mac/packages-integration/hooks/SettingsHooksInstall.swift
+--- a/Telegram-Mac/packages-integration/hooks/SettingsHooksInstall.swift	2026-11-24 21:00:34
++++ b/Telegram-Mac/packages-integration/hooks/SettingsHooksInstall.swift	2026-11-24 21:00:34
+@@ -356,7 +356,7 @@
+         return ChatListFiltersListController(context: context as! AccountContext)
+     }, appUpdateStateText: { state in
+         var text: String = ""
+-        #if !APP_STORE
++        #if !APP_STORE && !NO_SPARKLE
+         if let state = state as? AppUpdateState {
+             switch state.loadingState {
+             case let .loading(_, current, total):
+@@ -375,14 +375,14 @@
+         return text
+     }, appUpdateState: {
+         let appUpdateState: Signal<Any?, NoError>
+-        #if APP_STORE
++        #if APP_STORE || NO_SPARKLE
+             appUpdateState = .single(nil)
+         #else
+         appUpdateState = appUpdateStateSignal |> map(Optional.init)
+         #endif
+         return appUpdateState
+     }, pushAppUpdate: { navigation in
+-        #if !APP_STORE
++        #if !APP_STORE && !NO_SPARKLE
+         navigation.push(AppUpdateViewController(), false)
+         #endif
+     }, openFaq: { context in
+diff -ruN a/Telegram-Mac/updater/AppUpdateViewController.swift b/Telegram-Mac/updater/AppUpdateViewController.swift
+--- a/Telegram-Mac/updater/AppUpdateViewController.swift	2026-11-24 21:00:34
++++ b/Telegram-Mac/updater/AppUpdateViewController.swift	2026-11-24 21:00:34
+@@ -1,4 +1,4 @@
+-#if !APP_STORE
++#if !APP_STORE && !NO_SPARKLE
+ 
+ import Cocoa
+ import TGUIKit

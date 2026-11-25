@@ -1,0 +1,141 @@
+diff --git a/src/pdf_raster.rs b/src/pdf_raster.rs
+index b82f378..97b1e4f 100644
+--- a/src/pdf_raster.rs
++++ b/src/pdf_raster.rs
+@@ -303,8 +303,8 @@ pub fn rasterize_pdf(pdf_data: &[u8], scale: u32) -> Result<RasterizedPdf> {
+ /// Apple's stored renditions to within a few bytes. Returns `None` on hosts
+ /// without CoreGraphics or if any step fails, so callers fall back to the raw
+ /// bytes. Not byte-identical to Apple (the emitted PDF carries a CreationDate /
+-/// document ID that varies per run, like the `.icon` UUIDs), but size- and
+-/// content-equivalent.
++/// document ID that varies per run, like the `.icon` UUIDs, unless
++/// SOURCE_DATE_EPOCH is set), but size- and content-equivalent.
+ pub fn normalize_pdf(pdf_data: &[u8]) -> Option<Vec<u8>> {
+     let syms = load_syms()?;
+     unsafe {
+@@ -365,10 +365,124 @@ pub fn normalize_pdf(pdf_data: &[u8]) -> Option<Vec<u8>> {
+         (syms.data_consumer_release)(consumer);
+         (syms.cf_release)(out);
+         (syms.doc_release)(doc);
+-        bytes
++        bytes.map(|mut bytes| {
++            if let Some(epoch) = source_date_epoch() {
++                make_reproducible(&mut bytes, pdf_data, epoch);
++            }
++            bytes
++        })
++    }
++}
++
++fn source_date_epoch() -> Option<i64> {
++    std::env::var("SOURCE_DATE_EPOCH").ok()?.parse().ok()
++}
++
++fn find(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
++    haystack
++        .get(from..)?
++        .windows(needle.len())
++        .position(|window| window == needle)
++        .map(|position| from + position)
++}
++
++fn pdf_date(epoch: i64) -> String {
++    let (days, seconds) = (epoch.div_euclid(86_400), epoch.rem_euclid(86_400));
++    // Howard Hinnant's civil_from_days.
++    let z = days + 719_468;
++    let (era, day_of_era) = (z.div_euclid(146_097), z.rem_euclid(146_097));
++    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
++    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
++    let shifted_month = (5 * day_of_year + 2) / 153;
++    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
++    let month = if shifted_month < 10 { shifted_month + 3 } else { shifted_month - 9 };
++    let year = year_of_era + era * 400 + i64::from(month <= 2);
++    format!(
++        "{year:04}{month:02}{day:02}{:02}{:02}{:02}",
++        seconds / 3600,
++        seconds % 3600 / 60,
++        seconds % 60
++    )
++}
++
++/// CoreGraphics stamps the current time and a random document ID into every PDF it
++/// writes. Overwrite them in place (same length, so the xref offsets stay valid) with
++/// SOURCE_DATE_EPOCH and an ID derived from the source PDF, for reproducible builds.
++fn make_reproducible(pdf: &mut [u8], source: &[u8], epoch: i64) {
++    use std::hash::{Hash, Hasher};
++
++    let date = pdf_date(epoch);
++    for key in [b"/CreationDate".as_slice(), b"/ModDate"] {
++        let mut from = 0;
++        while let Some(position) = find(pdf, key, from) {
++            from = position + key.len();
++            let Some(start) = find(pdf, b"(D:", from).filter(|&start| start - from <= 2) else {
++                continue;
++            };
++            let digits = start + 3..start + 3 + date.len();
++            if pdf.get(digits.clone()).is_some_and(|d| d.iter().all(u8::is_ascii_digit)) {
++                pdf[digits].copy_from_slice(date.as_bytes());
++            }
++        }
++    }
++
++    let mut id = String::new();
++    for half in 0u8..2 {
++        let mut hasher = std::collections::hash_map::DefaultHasher::new();
++        (half, source).hash(&mut hasher);
++        id.push_str(&format!("{:016x}", hasher.finish()));
++    }
++    let mut from = 0;
++    while let Some(position) = find(pdf, b"/ID", from) {
++        from = position + 3;
++        let Some(end) = find(pdf, b"]", from) else { break };
++        let mut index = 0;
++        let mut in_string = false;
++        for byte in &mut pdf[from..end] {
++            match *byte {
++                b'<' => in_string = true,
++                b'>' => in_string = false,
++                _ if in_string && byte.is_ascii_hexdigit() => {
++                    *byte = id.as_bytes()[index % id.len()];
++                    index += 1;
++                }
++                _ => {}
++            }
++        }
++        from = end;
+     }
+ }
+ 
+ pub fn has_coregraphics_pdf() -> bool {
+     load_syms().is_some()
+ }
++
++#[cfg(test)]
++mod reproducibility_tests {
++    use super::*;
++
++    #[test]
++    fn pdf_date_formats_utc() {
++        assert_eq!(pdf_date(0), "19700101000000");
++        assert_eq!(pdf_date(315_532_800), "19800101000000");
++        assert_eq!(pdf_date(951_782_400), "20000229000000");
++        assert_eq!(pdf_date(1_795_694_320), "20261126115840");
++    }
++
++    #[test]
++    fn dates_and_ids_are_rewritten_in_place() {
++        let original = b"<< /Producer (x) /CreationDate (D:20261125135840Z00'00') /ModDate (D:20261125135841Z00'00') >>\ntrailer << /ID [ <5c3a9f00aa> <5c3a9f00aa> ] >>".to_vec();
++        let mut first = original.clone();
++        make_reproducible(&mut first, b"source", 315_532_800);
++        assert_eq!(first.len(), original.len());
++        let text = String::from_utf8(first.clone()).unwrap();
++        assert!(text.contains("/CreationDate (D:19800101000000Z00'00')"));
++        assert!(text.contains("/ModDate (D:19800101000000Z00'00')"));
++        assert!(!text.contains("5c3a9f00aa"));
++
++        let mut second = original.clone();
++        second[40] = b'9';
++        make_reproducible(&mut second, b"source", 315_532_800);
++        assert_eq!(first, second, "output no longer depends on the build time");
++    }
++}

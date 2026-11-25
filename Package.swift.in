@@ -1,0 +1,187 @@
+// swift-tools-version:5.9
+import Foundation
+import PackageDescription
+
+let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+let fileManager = FileManager.default
+
+struct AppTarget {
+    let name: String
+    let path: String
+    let defines: [String]
+    let unsafeSwiftFlags: [String]
+    let extraLibraries: [String]
+    let unsafeLinkerFlags: [String]
+}
+
+let abseilLibraries: [String] = [@abseilLibraries@]
+
+let appTargets = [
+    AppTarget(
+        name: "Telegram",
+        path: "Telegram-Mac",
+        defines: ["PRODUCTION", "NO_SPARKLE"],
+        unsafeSwiftFlags: ["-enforce-exclusivity=unchecked"],
+        extraLibraries: ["crc32c", "swscale"] + abseilLibraries,
+        unsafeLinkerFlags: ["-Xlinker", "-ObjC", "-Xlinker", "-dead_strip_dylibs"]
+    ),
+    AppTarget(
+        name: "WidgetEngineService",
+        path: "Telegram-Mac/WidgetEngineService",
+        defines: [],
+        unsafeSwiftFlags: [],
+        extraLibraries: [],
+        unsafeLinkerFlags: ["-Xlinker", "-ObjC"]
+    ),
+]
+
+let libraryRenames = ["mac_framework_objc_static": "tg_owt"]
+
+struct XcodeProject {
+    let objects: [String: [String: Any]]
+    let rootObject: [String: Any]
+    let parents: [String: String]
+
+    init(path: URL) {
+        let data = try! Data(contentsOf: path)
+        let plist = try! PropertyListSerialization.propertyList(from: data, format: nil) as! [String: Any]
+        objects = plist["objects"] as! [String: [String: Any]]
+        rootObject = objects[plist["rootObject"] as! String]!
+        var parents: [String: String] = [:]
+        var pending = [rootObject["mainGroup"] as! String]
+        while let group = pending.popLast() {
+            for child in objects[group]?["children"] as? [String] ?? [] where parents[child] == nil {
+                parents[child] = group
+                pending.append(child)
+            }
+        }
+        self.parents = parents
+    }
+
+    func path(of id: String) -> (tree: String, path: String) {
+        var components: [String] = []
+        var current: String? = id
+        while let id = current, let object = objects[id] {
+            if let path = object["path"] as? String {
+                components.append(path)
+            }
+            if let tree = object["sourceTree"] as? String, tree != "<group>" {
+                return (tree, components.reversed().joined(separator: "/"))
+            }
+            current = parents[id]
+        }
+        return ("<group>", components.reversed().joined(separator: "/"))
+    }
+
+    func target(named name: String) -> [String: Any] {
+        let ids = rootObject["targets"] as! [String]
+        return ids.map { objects[$0]! }.first { $0["name"] as? String == name }!
+    }
+
+    func files(of target: [String: Any], phase isa: String) -> [(tree: String, path: String)] {
+        (target["buildPhases"] as! [String])
+            .compactMap { objects[$0] }
+            .filter { $0["isa"] as? String == isa }
+            .flatMap { $0["files"] as? [String] ?? [] }
+            .compactMap { objects[$0]?["fileRef"] as? String }
+            .map { path(of: $0) }
+    }
+}
+
+func normalized(_ path: String) -> String {
+    URL(fileURLWithPath: path, relativeTo: root).standardizedFileURL.path
+        .replacingOccurrences(of: root.standardizedFileURL.path + "/", with: "")
+}
+
+let project = XcodeProject(path: root.appendingPathComponent("Telegram.xcodeproj/project.pbxproj"))
+
+let packageFolders = Set(
+    project.objects
+        .filter { $0.value["isa"] as? String == "PBXFileReference" }
+        .map { normalized(project.path(of: $0.key).path) }
+        .filter { fileManager.fileExists(atPath: root.appendingPathComponent($0).appendingPathComponent("Package.swift").path) }
+).sorted()
+
+let declaredProduct = try! NSRegularExpression(pattern: #"\.(?:library|executable)\(\s*name:\s*"([^"]+)""#)
+var productOwners: [String: String] = [:]
+for folder in packageFolders {
+    let manifest = try! String(contentsOf: root.appendingPathComponent(folder).appendingPathComponent("Package.swift"), encoding: .utf8)
+    let range = NSRange(manifest.startIndex..., in: manifest)
+    for match in declaredProduct.matches(in: manifest, range: range) {
+        let product = String(manifest[Range(match.range(at: 1), in: manifest)!])
+        if productOwners[product] == nil {
+            productOwners[product] = folder
+        }
+    }
+}
+
+var usedPackages = Set<String>()
+
+let targets: [Target] = appTargets.map { app in
+    let target = project.target(named: app.name)
+
+    let products = Set((target["packageProductDependencies"] as? [String] ?? []).map {
+        project.objects[$0]!["productName"] as! String
+    }).sorted()
+    let dependencies: [Target.Dependency] = products.map { product in
+        guard let folder = productOwners[product] else {
+            fatalError("\(app.name): no package declares product \(product)")
+        }
+        usedPackages.insert(folder)
+        return .product(name: product, package: URL(fileURLWithPath: folder).lastPathComponent)
+    }
+
+    let sources = Set(project.files(of: target, phase: "PBXSourcesBuildPhase")
+        .map { normalized($0.path) }
+        .filter { $0.hasSuffix(".swift") }
+        .map { String($0.dropFirst(app.path.count + 1)) }).sorted()
+    let assetCatalogs = Set(project.files(of: target, phase: "PBXResourcesBuildPhase")
+        .map { normalized($0.path) }
+        .filter { $0.hasSuffix(".xcassets") }
+        .map { String($0.dropFirst(app.path.count + 1)) }).sorted()
+    let usedEntries = Set((sources + assetCatalogs).map { String($0.split(separator: "/")[0]) })
+    let excluded = try! fileManager.contentsOfDirectory(atPath: root.appendingPathComponent(app.path).path)
+        .filter { !usedEntries.contains($0) }
+        .sorted()
+
+    var linkerSettings: [LinkerSetting] = []
+    var libraries = Set(app.extraLibraries)
+    for file in project.files(of: target, phase: "PBXFrameworksBuildPhase") {
+        let name = URL(fileURLWithPath: file.path).lastPathComponent
+        if file.tree == "SDKROOT", name.hasSuffix(".framework") {
+            linkerSettings.append(.linkedFramework(String(name.dropLast(".framework".count))))
+        } else if file.tree == "SDKROOT", name.hasSuffix(".tbd") {
+            libraries.insert(String(name.dropFirst("lib".count).split(separator: ".")[0]))
+        } else if name.hasPrefix("lib"), name.hasSuffix(".a") {
+            let library = String(name.dropFirst("lib".count).dropLast(".a".count))
+            libraries.insert(libraryRenames[library] ?? library)
+        }
+    }
+    linkerSettings += libraries.sorted().map { .linkedLibrary($0) }
+    linkerSettings.append(.unsafeFlags(app.unsafeLinkerFlags))
+
+    var swiftSettings: [SwiftSetting] = app.defines.map { .define($0) }
+    if !app.unsafeSwiftFlags.isEmpty {
+        swiftSettings.append(.unsafeFlags(app.unsafeSwiftFlags))
+    }
+
+    return .executableTarget(
+        name: app.name,
+        dependencies: dependencies,
+        path: app.path,
+        exclude: excluded,
+        sources: sources,
+        resources: assetCatalogs.map { .process($0) },
+        swiftSettings: swiftSettings,
+        linkerSettings: linkerSettings
+    )
+}
+
+let package = Package(
+    name: "TelegramApp",
+    platforms: [.macOS("@deploymentTarget@")],
+    products: appTargets.map { .executable(name: $0.name, targets: [$0.name]) },
+    dependencies: usedPackages.sorted().map { .package(path: $0) },
+    targets: targets,
+    swiftLanguageVersions: [.v5]
+)

@@ -1,0 +1,26 @@
+diff --git a/ibtool/parsers/menu.py b/ibtool/parsers/menu.py
+index 581dac8..1c69a02 100644
+--- a/ibtool/parsers/menu.py
++++ b/ibtool/parsers/menu.py
+@@ -37,6 +37,8 @@ def parse(ctx: ArchiveContext, elem: Element, parent: NibObject) -> XibObject:
+             item["NSAction"] = NibString.intern("_popUpItemAction:")
+             item["NSTarget"] = parent
+     obj.setIfNotDefault("NSNoAutoenable", elem.attrib.get("autoenablesItems", "YES") == "NO", False)
++    if identifier := elem.attrib.get("identifier"):
++        obj["NSMenuIdentifier"] = NibString.intern(identifier)
+     if system_menu := elem.attrib.get("systemMenu"):
+         if system_menu not in SYSTEM_MENUS:
+             raise Exception(f"Unknown system menu: {system_menu}")
+diff --git a/ibtool/parsers/menuItem.py b/ibtool/parsers/menuItem.py
+index 60b894e..51efc86 100644
+--- a/ibtool/parsers/menuItem.py
++++ b/ibtool/parsers/menuItem.py
+@@ -39,6 +39,8 @@ def parse(ctx: ArchiveContext, elem: Element, parent: NibObject) -> XibObject:
+         obj["NSKeyEquivModMask"] = EventModifierFlags.COMMAND
+     if tag := elem.attrib.get("tag"):
+         obj["NSTag"] = int(tag)
++    if identifier := elem.attrib.get("identifier"):
++        obj["NSMenuItemIdentifier"] = NibString.intern(identifier)
+     if elem.attrib.get("hidden"):
+         obj["NSIsHidden"] = True
+     if elem.attrib.get("enabled") == "NO" or is_separator:

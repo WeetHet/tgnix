@@ -1,0 +1,8 @@
+module wallet_engineFFI {
+    header "wallet_engineFFI.h"
+    export *
+    use "Darwin"
+    use "_Builtin_stdbool"
+    use "_Builtin_stdint"
+    link "wallet_engine"
+}

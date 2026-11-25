@@ -1,0 +1,34 @@
+--- a/packages/ApiCredentials/Sources/ApiCredentials/Config.swift
++++ b/packages/ApiCredentials/Sources/ApiCredentials/Config.swift
+@@ -15,11 +15,17 @@
+         return "6N38VWS5BX"
+     }
+     
++    private static var dataDirectoryURL: URL? {
++        guard let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
++            return nil
++        }
++        let url = applicationSupport.appendingPathComponent(bundleId)
++        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: nil)
++        return url
++    }
+     
+-    
+     public static var containerURL: URL? {
+-        let appGroupName = ApiEnvironment.group
+-        let containerUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)?.appendingPathComponent(prefix)
++        let containerUrl = dataDirectoryURL?.appendingPathComponent(prefix)
+         if let containerUrl = containerUrl {
+             try? FileManager.default.createDirectory(at: containerUrl, withIntermediateDirectories: true, attributes: nil)
+             return containerUrl
+@@ -44,9 +50,7 @@
+     }
+     
+     public static var legacyContainerURL: URL? {
+-        let appGroupName = ApiEnvironment.group
+-        let containerUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+-        return containerUrl
++        return dataDirectoryURL
+     }
+     
+     public static var group: String {

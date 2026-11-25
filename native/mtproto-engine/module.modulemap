@@ -1,0 +1,5 @@
+module MTProtoEngineFFI {
+    header "mtproto_engine.h"
+    link "mtproto_engine_ffi"
+    export *
+}

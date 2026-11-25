@@ -1,0 +1,22 @@
+{
+  "version": 0,
+  "case-sensitive": "false",
+  "roots": [
+    {
+      "name": "@sdkInclude@",
+      "type": "directory",
+      "contents": [
+        { "name": "zlib.h", "type": "file", "external-contents": "@zlibDev@/include/zlib.h" },
+        { "name": "zconf.h", "type": "file", "external-contents": "@zlibDev@/include/zconf.h" }
+      ]
+    },
+    {
+      "name": "@developerSdkInclude@",
+      "type": "directory",
+      "contents": [
+        { "name": "zlib.h", "type": "file", "external-contents": "@zlibDev@/include/zlib.h" },
+        { "name": "zconf.h", "type": "file", "external-contents": "@zlibDev@/include/zconf.h" }
+      ]
+    }
+  ]
+}

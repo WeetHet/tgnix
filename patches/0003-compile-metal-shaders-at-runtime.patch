@@ -1,0 +1,348 @@
+diff -ruN a/packages/CallVideoLayer/Sources/MTLDevice+SourceLibrary.swift b/packages/CallVideoLayer/Sources/MTLDevice+SourceLibrary.swift
+--- a/packages/CallVideoLayer/Sources/MTLDevice+SourceLibrary.swift	1970-01-01 02:00:00
++++ b/packages/CallVideoLayer/Sources/MTLDevice+SourceLibrary.swift	2026-11-24 21:04:43
+@@ -0,0 +1,32 @@
++import Foundation
++import Metal
++
++extension MTLDevice {
++    func makeDefaultLibraryFromSources(bundle: Bundle) throws -> MTLLibrary {
++        if let library = try? makeDefaultLibrary(bundle: bundle) {
++            return library
++        }
++        var sources: [String: String] = [:]
++        for url in bundle.urls(forResourcesWithExtension: "metal", subdirectory: nil) ?? [] {
++            sources[url.lastPathComponent] = try String(contentsOf: url, encoding: .utf8)
++        }
++        var included = Set<String>()
++        func expand(_ name: String) -> String {
++            guard let source = sources[name], included.insert(name).inserted else {
++                return ""
++            }
++            return source.components(separatedBy: "\n").map { line in
++                let directive = line.trimmingCharacters(in: .whitespaces)
++                if directive.hasPrefix("#include \""), let header = directive.split(separator: "\"").dropFirst().first {
++                    return expand(String(header))
++                }
++                return line
++            }.joined(separator: "\n")
++        }
++        let options = MTLCompileOptions()
++        if #available(macOS 14.0, *) {
++            options.languageVersion = .version3_1
++        }
++        return try makeLibrary(source: sources.keys.sorted().map(expand).joined(separator: "\n"), options: options)
++    }
++}
+diff -ruN a/packages/CallVideoLayer/Sources/PrivateCallVideoLayer.swift b/packages/CallVideoLayer/Sources/PrivateCallVideoLayer.swift
+--- a/packages/CallVideoLayer/Sources/PrivateCallVideoLayer.swift	2026-11-24 21:04:43
++++ b/packages/CallVideoLayer/Sources/PrivateCallVideoLayer.swift	2026-11-24 21:04:43
+@@ -38,7 +38,7 @@
+         return metalLibraryValue
+     }
+ 
+-    guard let library = try? device.makeDefaultLibrary(bundle: .module) else {
++    guard let library = try? device.makeDefaultLibraryFromSources(bundle: .module) else {
+         return nil
+     }
+     
+diff -ruN a/packages/DustLayer/Sources/DustLayer.swift b/packages/DustLayer/Sources/DustLayer.swift
+--- a/packages/DustLayer/Sources/DustLayer.swift	2026-11-24 21:04:43
++++ b/packages/DustLayer/Sources/DustLayer.swift	2026-11-24 21:04:43
+@@ -48,7 +48,7 @@
+         return metalLibraryValue
+     }
+ 
+-    guard let library = try? device.makeDefaultLibrary(bundle: .module) else {
++    guard let library = try? device.makeDefaultLibraryFromSources(bundle: .module) else {
+         return nil
+     }
+     
+diff -ruN a/packages/DustLayer/Sources/MTLDevice+SourceLibrary.swift b/packages/DustLayer/Sources/MTLDevice+SourceLibrary.swift
+--- a/packages/DustLayer/Sources/MTLDevice+SourceLibrary.swift	1970-01-01 02:00:00
++++ b/packages/DustLayer/Sources/MTLDevice+SourceLibrary.swift	2026-11-24 21:04:43
+@@ -0,0 +1,32 @@
++import Foundation
++import Metal
++
++extension MTLDevice {
++    func makeDefaultLibraryFromSources(bundle: Bundle) throws -> MTLLibrary {
++        if let library = try? makeDefaultLibrary(bundle: bundle) {
++            return library
++        }
++        var sources: [String: String] = [:]
++        for url in bundle.urls(forResourcesWithExtension: "metal", subdirectory: nil) ?? [] {
++            sources[url.lastPathComponent] = try String(contentsOf: url, encoding: .utf8)
++        }
++        var included = Set<String>()
++        func expand(_ name: String) -> String {
++            guard let source = sources[name], included.insert(name).inserted else {
++                return ""
++            }
++            return source.components(separatedBy: "\n").map { line in
++                let directive = line.trimmingCharacters(in: .whitespaces)
++                if directive.hasPrefix("#include \""), let header = directive.split(separator: "\"").dropFirst().first {
++                    return expand(String(header))
++                }
++                return line
++            }.joined(separator: "\n")
++        }
++        let options = MTLCompileOptions()
++        if #available(macOS 14.0, *) {
++            options.languageVersion = .version3_1
++        }
++        return try makeLibrary(source: sources.keys.sorted().map(expand).joined(separator: "\n"), options: options)
++    }
++}
+diff -ruN a/packages/SceneEffects/Package.swift b/packages/SceneEffects/Package.swift
+--- a/packages/SceneEffects/Package.swift	2026-11-24 21:04:43
++++ b/packages/SceneEffects/Package.swift	2026-11-24 21:04:43
+@@ -43,6 +43,7 @@
+                 .product(name: "Postbox", package: "Postbox", condition: nil),
+                 .product(name: "InlineStickerLayer", package: "InlineStickerLayer", condition: nil),
+             ],
+-            path: "Sources"),
++            path: "Sources",
++            resources: [.copy("InteractiveDiamond/GramDiamond.metal"), .copy("LiquidGlassShapes/LiquidGlassShapes.metal")]),
+     ]
+ )
+diff -ruN a/packages/SceneEffects/Sources/DataRainView.swift b/packages/SceneEffects/Sources/DataRainView.swift
+--- a/packages/SceneEffects/Sources/DataRainView.swift	2026-11-24 21:04:43
++++ b/packages/SceneEffects/Sources/DataRainView.swift	2026-11-24 21:04:43
+@@ -31,7 +31,7 @@
+             return nil
+         }
+ 
+-        guard let defaultLibrary = device.makeDefaultLibrary() else {
++        guard let defaultLibrary = try? device.makeDefaultLibraryFromSources(bundle: .main) else {
+             return nil
+         }
+ 
+diff -ruN a/packages/SceneEffects/Sources/InteractiveDiamond/DiamondRenderer.swift b/packages/SceneEffects/Sources/InteractiveDiamond/DiamondRenderer.swift
+--- a/packages/SceneEffects/Sources/InteractiveDiamond/DiamondRenderer.swift	2026-11-24 21:04:43
++++ b/packages/SceneEffects/Sources/InteractiveDiamond/DiamondRenderer.swift	2026-11-24 21:04:43
+@@ -10,7 +10,7 @@
+         return gramDiamondMetalLibraryValue
+     }
+ 
+-    guard let library = try? device.makeDefaultLibrary(bundle: .module) else {
++    guard let library = try? device.makeDefaultLibraryFromSources(bundle: .module) else {
+         return nil
+     }
+ 
+diff -ruN a/packages/SceneEffects/Sources/LiquidGlassShapes/LiquidGlassShapesPipelines.swift b/packages/SceneEffects/Sources/LiquidGlassShapes/LiquidGlassShapesPipelines.swift
+--- a/packages/SceneEffects/Sources/LiquidGlassShapes/LiquidGlassShapesPipelines.swift	2026-11-24 21:04:43
++++ b/packages/SceneEffects/Sources/LiquidGlassShapes/LiquidGlassShapesPipelines.swift	2026-11-24 21:04:43
+@@ -13,7 +13,7 @@
+     if let metalLibraryValue, metalLibraryValue.device === device {
+         return metalLibraryValue.library
+     }
+-    guard let library = try? device.makeDefaultLibrary(bundle: .module) else {
++    guard let library = try? device.makeDefaultLibraryFromSources(bundle: .module) else {
+         return nil
+     }
+     metalLibraryValue = (device, library)
+diff -ruN a/packages/SceneEffects/Sources/MTLDevice+SourceLibrary.swift b/packages/SceneEffects/Sources/MTLDevice+SourceLibrary.swift
+--- a/packages/SceneEffects/Sources/MTLDevice+SourceLibrary.swift	1970-01-01 02:00:00
++++ b/packages/SceneEffects/Sources/MTLDevice+SourceLibrary.swift	2026-11-24 21:04:43
+@@ -0,0 +1,32 @@
++import Foundation
++import Metal
++
++extension MTLDevice {
++    func makeDefaultLibraryFromSources(bundle: Bundle) throws -> MTLLibrary {
++        if let library = try? makeDefaultLibrary(bundle: bundle) {
++            return library
++        }
++        var sources: [String: String] = [:]
++        for url in bundle.urls(forResourcesWithExtension: "metal", subdirectory: nil) ?? [] {
++            sources[url.lastPathComponent] = try String(contentsOf: url, encoding: .utf8)
++        }
++        var included = Set<String>()
++        func expand(_ name: String) -> String {
++            guard let source = sources[name], included.insert(name).inserted else {
++                return ""
++            }
++            return source.components(separatedBy: "\n").map { line in
++                let directive = line.trimmingCharacters(in: .whitespaces)
++                if directive.hasPrefix("#include \""), let header = directive.split(separator: "\"").dropFirst().first {
++                    return expand(String(header))
++                }
++                return line
++            }.joined(separator: "\n")
++        }
++        let options = MTLCompileOptions()
++        if #available(macOS 14.0, *) {
++            options.languageVersion = .version3_1
++        }
++        return try makeLibrary(source: sources.keys.sorted().map(expand).joined(separator: "\n"), options: options)
++    }
++}
+diff -ruN a/packages/TelegramMedia/Sources/LottiePlayer.swift b/packages/TelegramMedia/Sources/LottiePlayer.swift
+--- a/packages/TelegramMedia/Sources/LottiePlayer.swift	2026-11-24 21:04:43
++++ b/packages/TelegramMedia/Sources/LottiePlayer.swift	2026-11-24 21:04:43
+@@ -1913,7 +1913,7 @@
+             return nil
+         }
+         do {
+-            let library = device.makeDefaultLibrary()
++            let library = try? device.makeDefaultLibraryFromSources(bundle: .main)
+             
+             let fragmentProgram = library?.makeFunction(name: "basic_fragment")
+             let vertexProgram = library?.makeFunction(name: "basic_vertex")
+diff -ruN a/packages/TelegramMedia/Sources/MTLDevice+SourceLibrary.swift b/packages/TelegramMedia/Sources/MTLDevice+SourceLibrary.swift
+--- a/packages/TelegramMedia/Sources/MTLDevice+SourceLibrary.swift	1970-01-01 02:00:00
++++ b/packages/TelegramMedia/Sources/MTLDevice+SourceLibrary.swift	2026-11-24 21:04:43
+@@ -0,0 +1,32 @@
++import Foundation
++import Metal
++
++extension MTLDevice {
++    func makeDefaultLibraryFromSources(bundle: Bundle) throws -> MTLLibrary {
++        if let library = try? makeDefaultLibrary(bundle: bundle) {
++            return library
++        }
++        var sources: [String: String] = [:]
++        for url in bundle.urls(forResourcesWithExtension: "metal", subdirectory: nil) ?? [] {
++            sources[url.lastPathComponent] = try String(contentsOf: url, encoding: .utf8)
++        }
++        var included = Set<String>()
++        func expand(_ name: String) -> String {
++            guard let source = sources[name], included.insert(name).inserted else {
++                return ""
++            }
++            return source.components(separatedBy: "\n").map { line in
++                let directive = line.trimmingCharacters(in: .whitespaces)
++                if directive.hasPrefix("#include \""), let header = directive.split(separator: "\"").dropFirst().first {
++                    return expand(String(header))
++                }
++                return line
++            }.joined(separator: "\n")
++        }
++        let options = MTLCompileOptions()
++        if #available(macOS 14.0, *) {
++            options.languageVersion = .version3_1
++        }
++        return try makeLibrary(source: sources.keys.sorted().map(expand).joined(separator: "\n"), options: options)
++    }
++}
+diff -ruN a/packages/WalletUI/Package.swift b/packages/WalletUI/Package.swift
+--- a/packages/WalletUI/Package.swift	2026-11-24 21:04:43
++++ b/packages/WalletUI/Package.swift	2026-11-24 21:04:43
+@@ -63,7 +63,7 @@
+                 .product(name: "InlineStickerLayer", package: "InlineStickerLayer", condition: nil),
+             ],
+             path: "Sources/WalletUI",
+-            resources: [.copy("Resources/ChatListNoResults.tgs"), .copy("Resources/GramDiamondLight.tgs"), .copy("Resources/WalletCommentLock.tgs"), .copy("Resources/WalletTransactionKey.pdf"), .copy("Resources/WalletTransactionKeyLarge.pdf"), .copy("Resources/WalletAddressInfo.pdf")]),
++            resources: [.copy("Resources/ChatListNoResults.tgs"), .copy("Resources/GramDiamondLight.tgs"), .copy("Resources/WalletCommentLock.tgs"), .copy("Resources/WalletTransactionKey.pdf"), .copy("Resources/WalletTransactionKeyLarge.pdf"), .copy("Resources/WalletAddressInfo.pdf"), .copy("WalletSendAmount.metal"), .copy("WalletStickerWave.metal")]),
+         .testTarget(name: "WalletUITests", dependencies: ["WalletUI", .product(name: "GZIP", package: "GZIP"), .product(name: "SceneEffects", package: "SceneEffects"), .product(name: "PasscodeCore", package: "PasscodeCore"), .product(name: "WalletContext", package: "WalletContext"), .product(name: "WidgetSandbox", package: "WidgetSandbox"), .product(name: "WalletEngineFFI", package: "WalletEngine"), .product(name: "rnoise", package: "rnoise")]),
+     ]
+ )
+diff -ruN a/packages/WalletUI/Sources/WalletUI/MTLDevice+SourceLibrary.swift b/packages/WalletUI/Sources/WalletUI/MTLDevice+SourceLibrary.swift
+--- a/packages/WalletUI/Sources/WalletUI/MTLDevice+SourceLibrary.swift	1970-01-01 02:00:00
++++ b/packages/WalletUI/Sources/WalletUI/MTLDevice+SourceLibrary.swift	2026-11-24 21:04:43
+@@ -0,0 +1,32 @@
++import Foundation
++import Metal
++
++extension MTLDevice {
++    func makeDefaultLibraryFromSources(bundle: Bundle) throws -> MTLLibrary {
++        if let library = try? makeDefaultLibrary(bundle: bundle) {
++            return library
++        }
++        var sources: [String: String] = [:]
++        for url in bundle.urls(forResourcesWithExtension: "metal", subdirectory: nil) ?? [] {
++            sources[url.lastPathComponent] = try String(contentsOf: url, encoding: .utf8)
++        }
++        var included = Set<String>()
++        func expand(_ name: String) -> String {
++            guard let source = sources[name], included.insert(name).inserted else {
++                return ""
++            }
++            return source.components(separatedBy: "\n").map { line in
++                let directive = line.trimmingCharacters(in: .whitespaces)
++                if directive.hasPrefix("#include \""), let header = directive.split(separator: "\"").dropFirst().first {
++                    return expand(String(header))
++                }
++                return line
++            }.joined(separator: "\n")
++        }
++        let options = MTLCompileOptions()
++        if #available(macOS 14.0, *) {
++            options.languageVersion = .version3_1
++        }
++        return try makeLibrary(source: sources.keys.sorted().map(expand).joined(separator: "\n"), options: options)
++    }
++}
+diff -ruN a/packages/WalletUI/Sources/WalletUI/WalletSendAmountCanvas.swift b/packages/WalletUI/Sources/WalletUI/WalletSendAmountCanvas.swift
+--- a/packages/WalletUI/Sources/WalletUI/WalletSendAmountCanvas.swift	2026-11-24 21:04:43
++++ b/packages/WalletUI/Sources/WalletUI/WalletSendAmountCanvas.swift	2026-11-24 21:04:43
+@@ -28,7 +28,7 @@
+ 
+     private init?() {
+         let device = MetalEngine.shared.device
+-        guard let library = try? device.makeDefaultLibrary(bundle: .module),
++        guard let library = try? device.makeDefaultLibraryFromSources(bundle: .module),
+               let vertex = library.makeFunction(name: "walletAmountVertex"),
+               let layerVertex = library.makeFunction(name: "walletAmountLayerVertex"),
+               let fragment = library.makeFunction(name: "walletAmountFragment"),
+diff -ruN a/packages/WalletUI/Sources/WalletUI/WalletStickerWave.swift b/packages/WalletUI/Sources/WalletUI/WalletStickerWave.swift
+--- a/packages/WalletUI/Sources/WalletUI/WalletStickerWave.swift	2026-11-24 21:04:43
++++ b/packages/WalletUI/Sources/WalletUI/WalletStickerWave.swift	2026-11-24 21:04:43
+@@ -28,7 +28,7 @@
+ 
+     private init?() {
+         let device = MetalEngine.shared.device
+-        guard let library = try? device.makeDefaultLibrary(bundle: .module),
++        guard let library = try? device.makeDefaultLibraryFromSources(bundle: .module),
+               let vertex = library.makeFunction(name: "walletStickerWaveVertex"),
+               let fragment = library.makeFunction(name: "walletStickerWaveFragment"),
+               let queue = device.makeCommandQueue() else {
+diff -ruN a/submodules/telegram-ios/submodules/MetalEngine/Sources/MTLDevice+SourceLibrary.swift b/submodules/telegram-ios/submodules/MetalEngine/Sources/MTLDevice+SourceLibrary.swift
+--- a/submodules/telegram-ios/submodules/MetalEngine/Sources/MTLDevice+SourceLibrary.swift	1970-01-01 02:00:00
++++ b/submodules/telegram-ios/submodules/MetalEngine/Sources/MTLDevice+SourceLibrary.swift	2026-11-24 21:04:43
+@@ -0,0 +1,32 @@
++import Foundation
++import Metal
++
++extension MTLDevice {
++    func makeDefaultLibraryFromSources(bundle: Bundle) throws -> MTLLibrary {
++        if let library = try? makeDefaultLibrary(bundle: bundle) {
++            return library
++        }
++        var sources: [String: String] = [:]
++        for url in bundle.urls(forResourcesWithExtension: "metal", subdirectory: nil) ?? [] {
++            sources[url.lastPathComponent] = try String(contentsOf: url, encoding: .utf8)
++        }
++        var included = Set<String>()
++        func expand(_ name: String) -> String {
++            guard let source = sources[name], included.insert(name).inserted else {
++                return ""
++            }
++            return source.components(separatedBy: "\n").map { line in
++                let directive = line.trimmingCharacters(in: .whitespaces)
++                if directive.hasPrefix("#include \""), let header = directive.split(separator: "\"").dropFirst().first {
++                    return expand(String(header))
++                }
++                return line
++            }.joined(separator: "\n")
++        }
++        let options = MTLCompileOptions()
++        if #available(macOS 14.0, *) {
++            options.languageVersion = .version3_1
++        }
++        return try makeLibrary(source: sources.keys.sorted().map(expand).joined(separator: "\n"), options: options)
++    }
++}
+diff -ruN a/submodules/telegram-ios/submodules/MetalEngine/Sources/MetalEngine.swift b/submodules/telegram-ios/submodules/MetalEngine/Sources/MetalEngine.swift
+--- a/submodules/telegram-ios/submodules/MetalEngine/Sources/MetalEngine.swift	2026-11-24 21:04:43
++++ b/submodules/telegram-ios/submodules/MetalEngine/Sources/MetalEngine.swift	2026-11-24 21:04:43
+@@ -809,7 +809,7 @@
+             }
+             library = try? device.makeDefaultLibrary(bundle: bundle)
+             #else
+-            library = try? device.makeDefaultLibrary(bundle: Bundle.module)
++            library = try? device.makeDefaultLibraryFromSources(bundle: Bundle.module)
+             #endif
+             
+             

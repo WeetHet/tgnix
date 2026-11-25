@@ -1,0 +1,7 @@
+module CodeSyntax {
+  umbrella header "CodeSyntax.h"
+  link "CodeSyntax"
+  link "c++"
+  export *
+  module * { export * }
+}

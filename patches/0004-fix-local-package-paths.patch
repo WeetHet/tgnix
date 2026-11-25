@@ -1,0 +1,72 @@
+diff -ruN a/packages/AudioPlayerCore/Package.swift b/packages/AudioPlayerCore/Package.swift
+--- a/packages/AudioPlayerCore/Package.swift	2026-11-24 21:50:50
++++ b/packages/AudioPlayerCore/Package.swift	2026-11-24 21:50:50
+@@ -13,7 +13,7 @@
+     ("ChatModeTypes", "../ChatModeTypes"),
+     ("MessageUtils", "../MessageUtils"),
+     ("RangeSet", "../../submodules/telegram-ios/submodules/Utils/RangeSet"),
+-    ("TelegramMediaResources", "../../submodules/telegram-ios/submodules/TelegramMediaResources"),
++    ("TelegramMediaResources", "../TelegramMediaResources"),
+ ]
+ 
+ let package = Package(
+diff -ruN a/packages/GraphUI/Package.swift b/packages/GraphUI/Package.swift
+--- a/packages/GraphUI/Package.swift	2026-11-24 21:50:50
++++ b/packages/GraphUI/Package.swift	2026-11-24 21:50:50
+@@ -16,7 +16,7 @@
+         // Dependencies declare other packages that this package depends on.
+         // .package(url: /* package url */, from: "1.0.0"),
+         .package(name: "TGUIKit", path: "../TGUIKit"),
+-        .package(name: "GraphCore", path: "../GraphCore"),
++        .package(name: "GraphCore", path: "../../submodules/telegram-ios/submodules/GraphCore"),
+         .package(name: "SSignalKit", path: "../../submodules/telegram-ios/submodules/SSignalKit"),
+     ],
+     targets: [
+diff -ruN a/packages/PasscodeUI/Package.swift b/packages/PasscodeUI/Package.swift
+--- a/packages/PasscodeUI/Package.swift	2026-11-24 21:50:50
++++ b/packages/PasscodeUI/Package.swift	2026-11-24 21:50:50
+@@ -13,7 +13,7 @@
+     ("TelegramUtils", "../TelegramUtils"),
+     ("AlertsUI", "../AlertsUI"),
+     ("SystemPermissions", "../SystemPermissions"),
+-    ("BuildConfig", "../../submodules/telegram-ios/submodules/BuildConfig"),
++    ("BuildConfig", "../../submodules/BuildConfig"),
+     ("GeneralRows", "../GeneralRows"),
+     ("InputDataUI", "../InputDataUI"),
+ ]
+diff -ruN a/packages/WebAppUI/Package.swift b/packages/WebAppUI/Package.swift
+--- a/packages/WebAppUI/Package.swift	2026-11-24 21:50:50
++++ b/packages/WebAppUI/Package.swift	2026-11-24 21:50:50
+@@ -36,7 +36,7 @@
+         .package(name: "TelegramLinks", path: "../TelegramLinks"),
+         .package(name: "PremiumStatusUI", path: "../PremiumStatusUI"),
+         .package(name: "SystemPermissions", path: "../SystemPermissions"),
+-        .package(name: "Svg", path: "../../submodules/telegram-ios/submodules/Svg"),
++        .package(name: "Svg", path: "../Svg"),
+         .package(name: "InlineStickerLayer", path: "../InlineStickerLayer"),
+         .package(name: "InstantPageUI", path: "../InstantPageUI"),
+         .package(name: "AppAnalytics", path: "../AppAnalytics"),
+diff -ruN a/submodules/telegram-ios/submodules/ManagedFile/Package.swift b/submodules/telegram-ios/submodules/ManagedFile/Package.swift
+--- a/submodules/telegram-ios/submodules/ManagedFile/Package.swift	2026-11-24 21:50:50
++++ b/submodules/telegram-ios/submodules/ManagedFile/Package.swift	2026-11-24 21:50:50
+@@ -15,7 +15,7 @@
+     dependencies: [
+         // Dependencies declare other packages that this package depends on.
+         // .package(url: /* package url */, from: "1.0.0"),
+-        .package(name: "SSignalKit", path: "../../submodules/telegram-ios/submodules/SSignalKit"),
++        .package(name: "SSignalKit", path: "../SSignalKit"),
+     ],
+     targets: [
+         // Targets are the basic building blocks of a package. A target can define a module or a test suite.
+diff -ruN a/submodules/telegram-ios/submodules/MediaPlayer/Package.swift b/submodules/telegram-ios/submodules/MediaPlayer/Package.swift
+--- a/submodules/telegram-ios/submodules/MediaPlayer/Package.swift	2026-11-24 21:50:50
++++ b/submodules/telegram-ios/submodules/MediaPlayer/Package.swift	2026-11-24 21:50:50
+@@ -17,7 +17,7 @@
+         .package(name: "Postbox", path: "../Postbox"),
+         .package(name: "FFMpegBinding", path: "../FFMpegBinding"),
+         .package(name: "YuvConversion", path: "../YuvConversion"),
+-        .package(name: "RingBuffer", path: "../RingBuffer"),
++        .package(name: "RingBuffer", path: "../../../../packages/RingBuffer"),
+         .package(name: "TGUIKit", path: "../../../../packages/TGUIKit"),
+ 
+         // Dependencies declare other packages that this package depends on.

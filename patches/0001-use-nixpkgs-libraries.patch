@@ -1,0 +1,214 @@
+diff -ruN a/packages/TLottie/Package.swift b/packages/TLottie/Package.swift
+--- a/packages/TLottie/Package.swift	2026-11-24 23:33:09
++++ b/packages/TLottie/Package.swift	2026-11-24 23:33:09
+@@ -3,14 +3,6 @@
+ import PackageDescription
+ import Foundation
+ 
+-let root = URL(fileURLWithPath: #filePath)
+-    .deletingLastPathComponent()
+-    .deletingLastPathComponent()
+-    .deletingLastPathComponent()
+-
+-let library = root.appendingPathComponent("core-xprojects/tlottie/build").path
+-let headers = root.appendingPathComponent("submodules/tlottie/include").path
+-
+ let package = Package(
+     name: "TLottie",
+     platforms: [.macOS(.v10_13)],
+@@ -22,14 +14,7 @@
+             name: "TLottie",
+             path: "Sources/TLottie",
+             publicHeadersPath: "include",
+-            cSettings: [
+-                .unsafeFlags(["-I\(headers)"]),
+-            ],
+-            cxxSettings: [
+-                .unsafeFlags(["-I\(headers)"]),
+-            ],
+             linkerSettings: [
+-                .unsafeFlags(["-L\(library)"]),
+                 .linkedLibrary("tlottie"),
+                 .linkedFramework("AppKit"),
+             ]),
+diff -ruN a/submodules/Mozjpeg/Package.swift b/submodules/Mozjpeg/Package.swift
+--- a/submodules/Mozjpeg/Package.swift	2026-11-24 23:33:09
++++ b/submodules/Mozjpeg/Package.swift	2026-11-24 23:33:09
+@@ -22,8 +22,6 @@
+             publicHeadersPath: "Sources",
+             cSettings: [
+                 .headerSearchPath("Sources"),
+-                .headerSearchPath("SharedHeaders/libmozjpeg"),
+-                .headerSearchPath("SharedHeaders/ios-mozjpeg"),
+             ]),
+     ]
+ )///../../submodules/telegram-ios/third-party/mozjpeg/mozjpeg
+diff -ruN a/submodules/libwebp/Package.swift b/submodules/libwebp/Package.swift
+--- a/submodules/libwebp/Package.swift	2026-11-24 23:33:09
++++ b/submodules/libwebp/Package.swift	2026-11-24 23:33:09
+@@ -22,7 +22,6 @@
+             publicHeadersPath: "Sources",
+             cSettings: [
+                 .headerSearchPath("Sources"),
+-                .headerSearchPath("SharedHeaders/libwebp/include"),
+             ]),
+     ]
+ )
+diff -ruN a/submodules/libwebp/Sources/WebPImageCoder.m b/submodules/libwebp/Sources/WebPImageCoder.m
+--- a/submodules/libwebp/Sources/WebPImageCoder.m	2026-11-24 23:33:09
++++ b/submodules/libwebp/Sources/WebPImageCoder.m	2026-11-24 23:33:09
+@@ -16,10 +16,10 @@
+ #import <objc/runtime.h>
+ #import <pthread.h>
+ 
+-#import "decode.h"
+-#import "encode.h"
+-#import "demux.h"
+-#import "mux.h"
++#import <webp/decode.h>
++#import <webp/encode.h>
++#import <webp/demux.h>
++#import <webp/mux.h>
+ 
+ 
+ 
+diff -ruN a/submodules/libwebp/Sources/libwebp.m b/submodules/libwebp/Sources/libwebp.m
+--- a/submodules/libwebp/Sources/libwebp.m	2026-11-24 23:33:09
++++ b/submodules/libwebp/Sources/libwebp.m	2026-11-24 23:33:09
+@@ -1,9 +1,9 @@
+ #import "libwebp.h"
+ #import <AppKit/AppKit.h>
+-#import "decode.h"
+-#import "encode.h"
+-#import "demux.h"
+-#import "mux.h"
++#import <webp/decode.h>
++#import <webp/encode.h>
++#import <webp/demux.h>
++#import <webp/mux.h>
+ #import "WebPImageCoder.h"
+ NSImage * _Nullable convertFromWebP(NSData *imgData) {
+    
+diff -ruN a/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift b/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift
+--- a/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift	2026-11-24 23:33:09
++++ b/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift	2026-11-24 23:33:09
+@@ -27,7 +27,6 @@
+             publicHeadersPath: "Public",
+             cSettings: [
+                 .headerSearchPath("Public"),
+-                .headerSearchPath("SharedHeaders/ffmpeg/include"),
+             ]),
+     ]
+ )
+diff -ruN a/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift b/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift
+--- a/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift	2026-11-24 23:33:09
++++ b/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift	2026-11-24 23:33:09
+@@ -14,17 +14,20 @@
+             name: "OpenSSLEncryption",
+             targets: ["OpenSSLEncryption"]),
+     ],
++    dependencies: [
++        .package(name: "EncryptionProvider", path: "../EncryptionProvider"),
++    ],
+     targets: [
+         .target(
+             name: "OpenSSLEncryption",
+-            dependencies: [],
++            dependencies: [
++                .product(name: "EncryptionProvider", package: "EncryptionProvider"),
++            ],
+             path: ".",
+             exclude: ["BUILD"],
+             publicHeadersPath: "PublicHeaders",
+             cSettings: [
+                 .headerSearchPath("PublicHeaders"),
+-                .headerSearchPath("SharedHeaders/openssl/include"),
+-                .headerSearchPath("SharedHeaders/EncryptionProvider"),
+             ]),
+     ]
+ )
+diff -ruN a/submodules/telegram-ios/submodules/OpusBinding/Package.swift b/submodules/telegram-ios/submodules/OpusBinding/Package.swift
+--- a/submodules/telegram-ios/submodules/OpusBinding/Package.swift	2026-11-24 23:33:09
++++ b/submodules/telegram-ios/submodules/OpusBinding/Package.swift	2026-11-24 23:33:09
+@@ -28,7 +28,6 @@
+             cSettings: [
+                 .headerSearchPath("PublicHeaders"),
+                 .headerSearchPath("PublicHeaders/OpusBinding"),
+-                .headerSearchPath("SharedHeaders/libopus/include"),
+                 .headerSearchPath("Sources"),
+             ]),
+     ]
+diff -ruN a/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift b/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift
+--- a/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift	2026-11-24 23:33:09
++++ b/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift	2026-11-24 23:33:09
+@@ -5,7 +5,7 @@
+ 
+ let packageDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+ let iosRoot = packageDirectory.deletingLastPathComponent().deletingLastPathComponent()
+-let tde2eIncludeRoot = iosRoot.appendingPathComponent("third-party/td/td/tde2e").path
++let tde2eIncludeRoot = "@tde2eInclude@"
+ 
+ let package = Package(
+     name: "WalletBackupCrypto",
+diff -ruN a/submodules/telegram-ios/third-party/td/TdBinding/Package.swift b/submodules/telegram-ios/third-party/td/TdBinding/Package.swift
+--- a/submodules/telegram-ios/third-party/td/TdBinding/Package.swift	2026-11-24 23:33:09
++++ b/submodules/telegram-ios/third-party/td/TdBinding/Package.swift	2026-11-24 23:33:09
+@@ -21,7 +21,7 @@
+             path: ".",
+             publicHeadersPath: "Public",
+             cxxSettings: [
+-                .headerSearchPath("SharedHeaders/td/tde2e"),
++                .unsafeFlags(["-I@tde2eInclude@"]),
+             ]),
+     ],
+     cxxLanguageStandard: .cxx20
+diff -ruN a/submodules/tgcalls/Package.swift b/submodules/tgcalls/Package.swift
+--- a/submodules/tgcalls/Package.swift	2026-11-24 23:33:09
++++ b/submodules/tgcalls/Package.swift	2026-11-24 23:33:09
+@@ -1,8 +1,15 @@
+ // swift-tools-version:5.5
+ // The swift-tools-version declares the minimum version of Swift required to build this package.
+ 
++import Foundation
+ import PackageDescription
+ 
++let rnnoiseHeaders = URL(fileURLWithPath: #filePath)
++    .deletingLastPathComponent()
++    .appendingPathComponent("../telegram-ios/third-party/rnnoise/PublicHeaders")
++    .standardized
++    .path
++
+ let package = Package(
+     name: "TgVoipWebrtc",
+     platforms: [.macOS(.v10_13)],
+@@ -54,19 +61,17 @@
+                 .headerSearchPath("tgcalls"),
+                 .headerSearchPath("macos/PublicHeaders"),
+                 .headerSearchPath("macos/Sources/BroadcastAudio"),
+-                .headerSearchPath("SharedHeaders/webrtc"),
+-                .headerSearchPath("SharedHeaders/webrtc/third_party/abseil-cpp"),
+-                .headerSearchPath("SharedHeaders/webrtc/sdk/objc"),
+-                .headerSearchPath("SharedHeaders/webrtc/sdk/objc/components/renderer/metal"),
+-                .headerSearchPath("SharedHeaders/webrtc/sdk/objc/components/video_codec"),
+-                .headerSearchPath("SharedHeaders/webrtc/sdk/objc/base"),
+-                .headerSearchPath("SharedHeaders/webrtc/sdk/objc/api/video_codec"),
+-                .headerSearchPath("SharedHeaders/webrtc/third_party/libyuv/include"),
+-                .headerSearchPath("SharedHeaders/webrtc/sdk/objc/components/renderer/opengl"),
+-                .headerSearchPath("SharedHeaders/openssl/include"),
+-                .headerSearchPath("SharedHeaders/libopus/include"),
+-                .headerSearchPath("SharedHeaders/ffmpeg/include"),
+-                .headerSearchPath("SharedHeaders/rnoise"),
++                .unsafeFlags([
++                    "-I@webrtcInclude@",
++                    "-I@webrtcInclude@/sdk/objc",
++                    "-I@webrtcInclude@/sdk/objc/components/renderer/metal",
++                    "-I@webrtcInclude@/sdk/objc/components/video_codec",
++                    "-I@webrtcInclude@/sdk/objc/base",
++                    "-I@webrtcInclude@/sdk/objc/api/video_codec",
++                    "-I@webrtcInclude@/third_party/libyuv/include",
++                    "-I@webrtcInclude@/sdk/objc/components/renderer/opengl",
++                    "-I\(rnnoiseHeaders)",
++                ]),
+ 
+                 
+                 .define("WEBRTC_POSIX", to: "1", nil),

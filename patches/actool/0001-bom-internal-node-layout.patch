@@ -1,0 +1,80 @@
+diff --git a/src/bom.rs b/src/bom.rs
+index e4fe7c4..c14d405 100644
+--- a/src/bom.rs
++++ b/src/bom.rs
+@@ -103,23 +103,40 @@ impl BomWriter {
+             self.blocks[leaf_indices[i]] = node;
+         }
+ 
++        // Internal node layout matches Apple's: one (child, key) pair per
++        // child, where key is the last key stored in that child. Fixed-key
++        // trees also carry the separator keys inline after the pairs.
+         let mut internal = Vec::new();
+         internal.write_u16::<BigEndian>(0).unwrap(); // isLeaf = 0
+         internal
+-            .write_u16::<BigEndian>((leaf_indices.len() - 1) as u16)
++            .write_u16::<BigEndian>(leaf_indices.len() as u16)
+             .unwrap();
+         internal.write_u32::<BigEndian>(0).unwrap();
+         internal.write_u32::<BigEndian>(0).unwrap();
+-        internal
+-            .write_u32::<BigEndian>(leaf_indices[0] as u32)
+-            .unwrap();
+-        for i in 1..leaf_indices.len() {
+-            let first_key = leaf_batches[i][0].0.clone();
+-            let key_idx = self.add_block(first_key);
+-            internal.write_u32::<BigEndian>(key_idx as u32).unwrap();
++        let mut separator_blob: Vec<u8> = Vec::new();
++        for (i, batch) in leaf_batches.iter().enumerate() {
++            let last_key = batch[batch.len() - 1].0.clone();
++            if self.inline_key_size.is_some() {
++                separator_blob.extend_from_slice(&last_key);
++            }
++            let key_idx = self.add_block(last_key);
+             internal
+                 .write_u32::<BigEndian>(leaf_indices[i] as u32)
+                 .unwrap();
++            internal.write_u32::<BigEndian>(key_idx as u32).unwrap();
++        }
++        if !separator_blob.is_empty() {
++            internal.extend_from_slice(&[0u8; 4]);
++            internal.extend_from_slice(&separator_blob);
++        }
++        if (internal.len() as u32) < block_size {
++            internal.resize(block_size as usize, 0);
++        }
++        if let Some(ks) = self.inline_key_size {
++            let target = block_size as usize + leaf_indices.len() * ks;
++            if internal.len() < target {
++                internal.resize(target, 0);
++            }
+         }
+         let internal_idx = self.add_block(internal);
+         let tree_hdr = build_tree_header(
+@@ -263,19 +280,19 @@ impl BomWriter {
+         let mut internal = Vec::new();
+         internal.write_u16::<BigEndian>(0).unwrap();
+         internal
+-            .write_u16::<BigEndian>((leaf_indices.len() - 1) as u16)
++            .write_u16::<BigEndian>(leaf_indices.len() as u16)
+             .unwrap();
+         internal.write_u32::<BigEndian>(0).unwrap();
+         internal.write_u32::<BigEndian>(0).unwrap();
+-        internal
+-            .write_u32::<BigEndian>(leaf_indices[0] as u32)
+-            .unwrap();
+-        for i in 1..leaf_indices.len() {
+-            let first_key = batches[i][0].0;
+-            internal.write_u32::<BigEndian>(first_key).unwrap();
++        for (i, batch) in batches.iter().enumerate() {
++            let last_key = batch[batch.len() - 1].0;
+             internal
+                 .write_u32::<BigEndian>(leaf_indices[i] as u32)
+                 .unwrap();
++            internal.write_u32::<BigEndian>(last_key).unwrap();
++        }
++        if (internal.len() as u32) < block_size {
++            internal.resize(block_size as usize, 0);
+         }
+         let internal_idx = self.add_block(internal);
+         let tree_hdr =

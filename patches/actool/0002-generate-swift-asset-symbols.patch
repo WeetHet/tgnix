@@ -1,0 +1,534 @@
+diff --git a/src/main.rs b/src/main.rs
+index 03093e2..9d02ff7 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -92,6 +92,26 @@ struct Cli {
+     #[arg(long)]
+     generate_asset_symbol_index: Option<PathBuf>,
+ 
++    #[arg(long)]
++    generate_swift_asset_symbols: Option<PathBuf>,
++
++    #[arg(long, default_value = "NO")]
++    generate_swift_asset_symbol_extensions: String,
++
++    /// Restricts the generated initializers and extensions to these frameworks.
++    #[arg(long, action = clap::ArgAction::Append)]
++    generate_asset_symbol_framework_support: Vec<String>,
++
++    /// YES or NO; anything else decides from --minimum-deployment-target.
++    #[arg(long, default_value = "")]
++    generate_asset_symbol_backwards_deployment_support: String,
++
++    #[arg(long, default_value = "YES")]
++    generate_asset_symbol_warnings: String,
++
++    #[arg(long, default_value = "YES")]
++    generate_asset_symbol_errors: String,
++
+     #[arg(long)]
+     print_contents: bool,
+ 
+@@ -141,21 +161,54 @@ fn main() -> ExitCode {
+         return ExitCode::from(2);
+     };
+ 
+-    // --generate-objc-asset-symbols with --bundle-identifier replaces normal
+-    // compilation: only the header (and optional index) is produced.
+-    if let (Some(header_path), Some(bundle_id)) =
+-        (cli.generate_objc_asset_symbols.as_ref(), cli.bundle_identifier.as_ref())
+-    {
+-        if let Err(e) = symbols::generate_symbols_header(
+-            &document,
+-            header_path,
+-            bundle_id,
+-            &cli.platform,
+-        ) {
+-            eprintln!("error generating header: {e}");
+-            return ExitCode::from(1);
+-        }
++    // Asset symbol generation with --bundle-identifier replaces normal
++    // compilation: only the symbol sources (and optional index) are produced.
++    let generates_symbols = cli.generate_objc_asset_symbols.is_some()
++        || cli.generate_swift_asset_symbols.is_some();
++    if let (true, Some(bundle_id)) = (generates_symbols, cli.bundle_identifier.as_ref()) {
+         let mut output_files: Vec<PathBuf> = Vec::new();
++        if let Some(swift_path) = cli.generate_swift_asset_symbols.as_ref() {
++            let frameworks = if cli.generate_asset_symbol_framework_support.is_empty() {
++                ["AppKit", "UIKit", "SwiftUI"].map(String::from).to_vec()
++            } else {
++                cli.generate_asset_symbol_framework_support.clone()
++            };
++            let backwards_deployment =
++                match cli.generate_asset_symbol_backwards_deployment_support.to_ascii_uppercase().as_str() {
++                    "YES" => true,
++                    "NO" => false,
++                    _ => symbols::needs_backwards_deployment(
++                        &cli.platform,
++                        &cli.minimum_deployment_target,
++                    ),
++                };
++            let options = symbols::SwiftSymbolOptions {
++                frameworks,
++                extensions: cli.generate_swift_asset_symbol_extensions.eq_ignore_ascii_case("YES"),
++                backwards_deployment,
++                warnings: !cli.generate_asset_symbol_warnings.eq_ignore_ascii_case("NO"),
++            };
++            if let Err(e) =
++                symbols::generate_swift_symbols(&document, swift_path, &cli.platform, &options)
++            {
++                eprintln!("error generating Swift symbols: {e}");
++                return ExitCode::from(1);
++            }
++            output_files.push(
++                std::fs::canonicalize(swift_path).unwrap_or_else(|_| swift_path.clone()),
++            );
++        }
++        if let Some(header_path) = cli.generate_objc_asset_symbols.as_ref() {
++            if let Err(e) = symbols::generate_symbols_header(
++                &document,
++                header_path,
++                bundle_id,
++                &cli.platform,
++            ) {
++                eprintln!("error generating header: {e}");
++                return ExitCode::from(1);
++            }
++        }
+         if let Some(index_path) = cli.generate_asset_symbol_index.as_ref() {
+             if let Err(e) =
+                 symbols::generate_symbol_index(&document, index_path, &cli.platform)
+@@ -167,9 +220,11 @@ fn main() -> ExitCode {
+                 std::fs::canonicalize(index_path).unwrap_or_else(|_| index_path.clone()),
+             );
+         }
+-        output_files.push(
+-            std::fs::canonicalize(header_path).unwrap_or_else(|_| header_path.clone()),
+-        );
++        if let Some(header_path) = cli.generate_objc_asset_symbols.as_ref() {
++            output_files.push(
++                std::fs::canonicalize(header_path).unwrap_or_else(|_| header_path.clone()),
++            );
++        }
+         if let Some(dep) = cli.export_dependency_info.as_ref() {
+             if let Err(e) = write_dependency_info(dep, &document, &output_files) {
+                 eprintln!("error writing deps: {e}");
+diff --git a/src/symbols.rs b/src/symbols.rs
+index 5ca37b7..c791ae5 100644
+--- a/src/symbols.rs
++++ b/src/symbols.rs
+@@ -24,7 +24,7 @@ fn platform_idioms(platform: &str) -> HashSet<&'static str> {
+     }
+ }
+ 
+-#[derive(Debug, Clone)]
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum AssetKind {
+     Image,
+     Color,
+@@ -250,16 +250,17 @@ pub fn objc_identifier(name: &str) -> String {
+ 
+ pub fn swift_identifier(name: &str, kind: &str) -> String {
+     let mut words = split_words(name);
+-    let strip = match kind {
+-        "image" => Some("image"),
+-        "color" => Some("color"),
+-        "symbol" => Some("symbol"),
+-        _ => None,
++    // Xcode drops a trailing "Color" or "Image" from image and color names alike:
++    // an image set named "Icon_CoverColor" becomes `.iconCover`.
++    let strip: &[&str] = match kind {
++        "image" | "color" => &["image", "color"],
++        "symbol" => &["symbol"],
++        _ => &[],
+     };
+-    if let Some(s) = strip {
+-        if words.len() > 1 && words.last().map(|w| w.to_lowercase()).as_deref() == Some(s) {
+-            words.pop();
+-        }
++    if words.len() > 1
++        && words.last().is_some_and(|w| strip.contains(&w.to_lowercase().as_str()))
++    {
++        words.pop();
+     }
+ 
+     let mut out = String::new();
+@@ -385,6 +386,251 @@ pub fn generate_symbols_header(
+     Ok(())
+ }
+ 
++#[derive(Debug, Clone)]
++pub struct SwiftSymbolOptions {
++    pub frameworks: Vec<String>,
++    pub extensions: bool,
++    /// Declare `ColorResource`/`ImageResource` locally because the deployment
++    /// target predates the DeveloperToolsSupport types.
++    pub backwards_deployment: bool,
++    pub warnings: bool,
++}
++
++/// `ColorResource` and `ImageResource` first shipped in macOS 14, iOS 17,
++/// tvOS 17 and watchOS 10; older deployment targets need local copies.
++pub fn needs_backwards_deployment(platform: &str, minimum_deployment_target: &str) -> bool {
++    let introduced = match platform {
++        "macosx" => (14, 0),
++        "iphoneos" | "iphonesimulator" | "appletvos" | "appletvsimulator" => (17, 0),
++        "watchos" | "watchsimulator" => (10, 0),
++        _ => return false,
++    };
++    let mut parts = minimum_deployment_target
++        .split('.')
++        .map(|part| part.parse::<u32>().unwrap_or(0));
++    let target = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
++    target < introduced
++}
++
++const SWIFT_KEYWORDS: &[&str] = &[
++    "Any", "Self", "Type", "as", "associatedtype", "await", "break", "case", "catch", "class",
++    "continue", "default", "defer", "deinit", "do", "else", "enum", "extension", "fallthrough",
++    "false", "fileprivate", "for", "func", "guard", "if", "import", "in", "init", "inout",
++    "internal", "is", "let", "nil", "open", "operator", "precedencegroup", "private",
++    "protocol", "public", "repeat", "rethrows", "return", "self", "static", "struct",
++    "subscript", "super", "switch", "throw", "throws", "true", "try", "typealias", "var",
++    "where", "while",
++];
++
++struct SwiftSymbol {
++    identifier: String,
++    name: String,
++}
++
++fn swift_string_literal(value: &str) -> String {
++    value.replace('\\', "\\\\").replace('"', "\\\"")
++}
++
++fn swift_symbols(assets: &[Asset], kind: AssetKind, warnings: bool) -> Vec<SwiftSymbol> {
++    let mut matching: Vec<&Asset> = assets.iter().filter(|a| a.kind == kind).collect();
++    matching.sort_by(|a, b| a.namespaced_name.cmp(&b.namespaced_name));
++    let mut seen = HashSet::new();
++    let mut symbols = Vec::new();
++    for asset in matching {
++        let identifier = swift_identifier(&asset.leaf_name, kind.as_str());
++        if identifier.is_empty() {
++            continue;
++        }
++        if !seen.insert(identifier.clone()) {
++            if warnings {
++                eprintln!(
++                    "warning: The \"{}\" {} asset name resolves to the symbol name \"{}\", which is already in use; no symbol is generated for it.",
++                    asset.namespaced_name,
++                    kind.as_str(),
++                    identifier
++                );
++            }
++            continue;
++        }
++        let identifier = if SWIFT_KEYWORDS.contains(&identifier.as_str()) {
++            format!("`{identifier}`")
++        } else {
++            identifier
++        };
++        symbols.push(SwiftSymbol {
++            identifier,
++            name: swift_string_literal(&asset.namespaced_name),
++        });
++    }
++    symbols
++}
++
++pub fn generate_swift_symbols(
++    xcassets_path: &Path,
++    output_path: &Path,
++    platform: &str,
++    options: &SwiftSymbolOptions,
++) -> Result<()> {
++    let assets = walk_assets(xcassets_path, platform);
++    let colors = swift_symbols(&assets, AssetKind::Color, options.warnings);
++    let images = swift_symbols(&assets, AssetKind::Image, options.warnings);
++    let framework = |name: &str| options.frameworks.iter().any(|f| f == name);
++    let (appkit, uikit, swiftui) = (framework("AppKit"), framework("UIKit"), framework("SwiftUI"));
++    let legacy = options.backwards_deployment;
++    let (color_type, image_type) = if legacy {
++        ("ColorResource", "ImageResource")
++    } else {
++        ("DeveloperToolsSupport.ColorResource", "DeveloperToolsSupport.ImageResource")
++    };
++    let resource_availability = if legacy {
++        ""
++    } else {
++        "@available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)\n"
++    };
++    let (appkit_color, appkit_image) = if legacy {
++        ("@available(macOS 10.13, *)\n", "@available(macOS 10.7, *)\n")
++    } else {
++        ("@available(macOS 14.0, *)\n", "@available(macOS 14.0, *)\n")
++    };
++    let uikit_availability = if legacy {
++        "@available(iOS 11.0, tvOS 11.0, *)\n"
++    } else {
++        "@available(iOS 17.0, tvOS 17.0, *)\n"
++    };
++    let swiftui_availability = if legacy {
++        "@available(iOS 13.0, macOS 10.15, tvOS 13.0, watchOS 6.0, *)\n"
++    } else {
++        "@available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)\n"
++    };
++    const APPKIT: &str = "#if canImport(AppKit) && !targetEnvironment(macCatalyst)\n";
++    const UIKIT: &str = "#if canImport(UIKit) && !os(watchOS)\n";
++    const SWIFTUI: &str = "#if canImport(SwiftUI)\n";
++
++    let mut s = String::from("import Foundation\n");
++    for (enabled, module) in [(appkit, "AppKit"), (uikit, "UIKit"), (swiftui, "SwiftUI")] {
++        if enabled {
++            s.push_str(&format!("#if canImport({module})\nimport {module}\n#endif\n"));
++        }
++    }
++    if !legacy {
++        s.push_str("import DeveloperToolsSupport\n");
++    }
++    s.push_str(
++        "\n#if SWIFT_PACKAGE\n\
++         private let resourceBundle = Foundation.Bundle.module\n\
++         #else\n\
++         private class ResourceBundleClass {}\n\
++         private let resourceBundle = Foundation.Bundle(for: ResourceBundleClass.self)\n\
++         #endif\n",
++    );
++
++    let members = |symbols: &[SwiftSymbol], doc: &str, body: &dyn Fn(&SwiftSymbol) -> String| {
++        symbols
++            .iter()
++            .map(|symbol| format!("\n    /// The \"{}\" asset catalog {doc}.\n    {}\n", symbol.name, body(symbol)))
++            .collect::<String>()
++    };
++
++    for (title, symbols, ty, doc) in [
++        ("Color", &colors, color_type, "color resource"),
++        ("Image", &images, image_type, "image resource"),
++    ] {
++        s.push_str(&format!("\n// MARK: - {title} Symbols -\n\n{resource_availability}extension {ty} {{\n"));
++        s.push_str(&members(symbols, doc, &|symbol| {
++            format!("static let {} = {ty}(name: \"{}\", bundle: resourceBundle)", symbol.identifier, symbol.name)
++        }));
++        s.push_str("\n}\n");
++    }
++
++    if options.extensions {
++        for (title, symbols, kind) in [("Color", &colors, "color"), ("Image", &images, "image")] {
++            if symbols.is_empty() {
++                continue;
++            }
++            s.push_str(&format!("\n// MARK: - {title} Symbol Extensions -\n"));
++            let mut extension = |guard: &str, availability: &str, ty: &str, member: &str| {
++                s.push_str(&format!("\n{guard}{availability}extension {ty} {{\n"));
++                s.push_str(&members(symbols, kind, &|symbol| {
++                    format!("static var {0}: {member} {{ .init({1}.{0}) }}", symbol.identifier, if member.starts_with("SwiftUI") { "" } else { "resource: " })
++                }));
++                s.push_str("\n}\n#endif\n");
++            };
++            if appkit {
++                let (availability, ty) = if kind == "color" {
++                    (appkit_color, "AppKit.NSColor")
++                } else {
++                    (appkit_image, "AppKit.NSImage")
++                };
++                extension(APPKIT, availability, ty, ty);
++            }
++            if uikit {
++                let ty = if kind == "color" { "UIKit.UIColor" } else { "UIKit.UIImage" };
++                extension(UIKIT, uikit_availability, ty, ty);
++            }
++            if swiftui {
++                let ty = if kind == "color" { "SwiftUI.Color" } else { "SwiftUI.Image" };
++                extension(SWIFTUI, swiftui_availability, ty, ty);
++                if kind == "color" {
++                    extension(SWIFTUI, swiftui_availability, "SwiftUI.ShapeStyle where Self == SwiftUI.Color", ty);
++                }
++            }
++        }
++    }
++
++    if legacy {
++        s.push_str("\n// MARK: - Backwards Deployment Support -\n");
++        for (ty, doc) in [("ColorResource", "color"), ("ImageResource", "image")] {
++            s.push_str(&format!(
++                "\n/// An {doc} resource.\n\
++                 struct {ty}: Swift.Hashable, Swift.Sendable {{\n\
++                 \n    /// An asset catalog {doc} resource name.\n    fileprivate let name: Swift.String\n\
++                 \n    /// An asset catalog {doc} resource bundle.\n    fileprivate let bundle: Foundation.Bundle\n\
++                 \n    /// Initialize a `{ty}` with `name` and `bundle`.\n    init(name: Swift.String, bundle: Foundation.Bundle) {{\n        self.name = name\n        self.bundle = bundle\n    }}\n\
++                 \n}}\n"
++            ));
++        }
++        if appkit {
++            s.push_str(&format!(
++                "\n{APPKIT}{appkit_color}extension AppKit.NSColor {{\n\
++                 \n    /// Initialize a `NSColor` with a color resource.\n    convenience init(resource: ColorResource) {{\n        self.init(named: NSColor.Name(resource.name), bundle: resource.bundle)!\n    }}\n\
++                 \n}}\n\
++                 \nprotocol _ACResourceInitProtocol {{}}\nextension AppKit.NSImage: _ACResourceInitProtocol {{}}\n\
++                 \n{appkit_image}extension _ACResourceInitProtocol {{\n\
++                 \n    /// Initialize a `NSImage` with an image resource.\n    init(resource: ImageResource) {{\n        self = resource.bundle.image(forResource: NSImage.Name(resource.name))! as! Self\n    }}\n\
++                 \n}}\n#endif\n"
++            ));
++        }
++        if uikit {
++            for (ty, resource) in [("UIColor", "ColorResource"), ("UIImage", "ImageResource")] {
++                s.push_str(&format!(
++                    "\n{UIKIT}{uikit_availability}extension UIKit.{ty} {{\n\
++                     \n    /// Initialize a `{ty}` with a {doc} resource.\n    convenience init(resource: {resource}) {{\n        self.init(named: resource.name, in: resource.bundle, compatibleWith: nil)!\n    }}\n\
++                     \n}}\n#endif\n",
++                    doc = if ty == "UIColor" { "color" } else { "image" }
++                ));
++            }
++        }
++        if swiftui {
++            for (ty, resource, article) in [("Color", "ColorResource", "a"), ("Image", "ImageResource", "an")] {
++                s.push_str(&format!(
++                    "\n{SWIFTUI}{swiftui_availability}extension SwiftUI.{ty} {{\n\
++                     \n    /// Initialize {article} `{ty}` with a {doc} resource.\n    init(_ resource: {resource}) {{\n        self.init(resource.name, bundle: resource.bundle)\n    }}\n\
++                     \n}}\n#endif\n",
++                    doc = ty.to_lowercase()
++                ));
++            }
++        }
++    }
++
++    if let Some(parent) = output_path.parent() {
++        if !parent.as_os_str().is_empty() {
++            fs::create_dir_all(parent)?;
++        }
++    }
++    fs::write(output_path, s)?;
++    Ok(())
++}
++
+ pub fn generate_symbol_index(
+     xcassets_path: &Path,
+     output_path: &Path,
+@@ -502,6 +748,14 @@ mod tests {
+         assert_eq!(swift_identifier("myImage", "image"), "my");
+     }
+ 
++    #[test]
++    fn swift_strip_other_type_suffix() {
++        assert_eq!(swift_identifier("Icon_ChannelFeature_CoverColor", "image"), "iconChannelFeatureCover");
++        assert_eq!(swift_identifier("Icon_PeerInfo_ChannelColor", "image"), "iconPeerInfoChannel");
++        assert_eq!(swift_identifier("BackgroundImage", "color"), "background");
++        assert_eq!(swift_identifier("Icon_ChannelFeature_CoverIcon", "image"), "iconChannelFeatureCoverIcon");
++    }
++
+     #[test]
+     fn swift_do_not_strip_non_trailing() {
+         assert_eq!(swift_identifier("image_foo", "image"), "imageFoo");
+diff --git a/tests/swift_symbols.rs b/tests/swift_symbols.rs
+new file mode 100644
+index 0000000..aacf852
+--- /dev/null
++++ b/tests/swift_symbols.rs
+@@ -0,0 +1,106 @@
++//! Swift asset symbol generation (`--generate-swift-asset-symbols`).
++
++use actool::symbols::{generate_swift_symbols, needs_backwards_deployment, SwiftSymbolOptions};
++use std::fs;
++use std::path::{Path, PathBuf};
++
++fn workspace_tmp(name: &str) -> PathBuf {
++    let dir = PathBuf::from("tmp").join(name);
++    let _ = fs::remove_dir_all(&dir);
++    fs::create_dir_all(&dir).unwrap();
++    dir
++}
++
++fn write_set(catalog: &Path, name: &str, contents: &str) {
++    let dir = catalog.join(name);
++    fs::create_dir_all(&dir).unwrap();
++    fs::write(dir.join("Contents.json"), contents).unwrap();
++}
++
++fn sample_catalog(root: &Path) -> PathBuf {
++    let catalog = root.join("Assets.xcassets");
++    fs::create_dir_all(&catalog).unwrap();
++    fs::write(catalog.join("Contents.json"), r#"{"info":{"author":"xcode","version":1}}"#).unwrap();
++    let image = r#"{"images":[{"idiom":"universal","filename":"a.png"}],"info":{"author":"xcode","version":1}}"#;
++    let color = r#"{"colors":[{"idiom":"universal","color":{"color-space":"srgb","components":{"red":"1","green":"0","blue":"0","alpha":"1"}}}],"info":{"author":"xcode","version":1}}"#;
++    write_set(&catalog, "ic_add_people.imageset", image);
++    write_set(&catalog, "ic-add-people.imageset", image);
++    write_set(&catalog, "default.imageset", image);
++    write_set(&catalog, "iPhoneOnly.imageset", r#"{"images":[{"idiom":"iphone","filename":"a.png"}],"info":{"author":"xcode","version":1}}"#);
++    write_set(&catalog, "AccentColor.colorset", color);
++    catalog
++}
++
++fn options(backwards_deployment: bool, extensions: bool) -> SwiftSymbolOptions {
++    SwiftSymbolOptions {
++        frameworks: vec!["AppKit".into(), "UIKit".into(), "SwiftUI".into()],
++        extensions,
++        backwards_deployment,
++        warnings: false,
++    }
++}
++
++#[test]
++fn backwards_deployment_follows_resource_type_availability() {
++    assert!(needs_backwards_deployment("macosx", "10.13"));
++    assert!(needs_backwards_deployment("macosx", "13.5"));
++    assert!(!needs_backwards_deployment("macosx", "14.0"));
++    assert!(!needs_backwards_deployment("macosx", "26"));
++    assert!(needs_backwards_deployment("iphoneos", "16.4"));
++    assert!(!needs_backwards_deployment("iphoneos", "17.0"));
++}
++
++#[test]
++fn modern_symbols_extend_developer_tools_support_types() {
++    let dir = workspace_tmp("swift_symbols_modern");
++    let catalog = sample_catalog(&dir);
++    let out = dir.join("GeneratedAssetSymbols.swift");
++    generate_swift_symbols(&catalog, &out, "macosx", &options(false, false)).unwrap();
++    let swift = fs::read_to_string(out).unwrap();
++
++    assert!(swift.contains("import DeveloperToolsSupport"));
++    assert!(swift.contains("private let resourceBundle = Foundation.Bundle.module"));
++    assert!(swift.contains(
++        "static let accent = DeveloperToolsSupport.ColorResource(name: \"AccentColor\", bundle: resourceBundle)"
++    ));
++    assert!(swift.contains(
++        "static let icAddPeople = DeveloperToolsSupport.ImageResource(name: \"ic-add-people\", bundle: resourceBundle)"
++    ));
++    assert_eq!(swift.matches("static let icAddPeople").count(), 1, "duplicate symbols are skipped");
++    assert!(swift.contains("static let `default` = "));
++    assert!(!swift.contains("iPhoneOnly"), "assets without a macOS idiom are skipped");
++    assert!(!swift.contains("struct ImageResource"));
++    assert!(!swift.contains("Symbol Extensions"));
++}
++
++#[test]
++fn backwards_deployment_declares_resource_types_and_initializers() {
++    let dir = workspace_tmp("swift_symbols_legacy");
++    let catalog = sample_catalog(&dir);
++    let out = dir.join("GeneratedAssetSymbols.swift");
++    generate_swift_symbols(&catalog, &out, "macosx", &options(true, true)).unwrap();
++    let swift = fs::read_to_string(out).unwrap();
++
++    assert!(!swift.contains("DeveloperToolsSupport"));
++    assert!(swift.contains("struct ImageResource: Swift.Hashable, Swift.Sendable"));
++    assert!(swift.contains("struct ColorResource: Swift.Hashable, Swift.Sendable"));
++    assert!(swift.contains("static let icAddPeople = ImageResource(name: \"ic-add-people\", bundle: resourceBundle)"));
++    assert!(swift.contains("self = resource.bundle.image(forResource: NSImage.Name(resource.name))! as! Self"));
++    assert!(swift.contains("static var accent: AppKit.NSColor { .init(resource: .accent) }"));
++    assert!(swift.contains("static var accent: SwiftUI.Color { .init(.accent) }"));
++}
++
++#[test]
++fn framework_support_limits_generated_initializers() {
++    let dir = workspace_tmp("swift_symbols_frameworks");
++    let catalog = sample_catalog(&dir);
++    let out = dir.join("GeneratedAssetSymbols.swift");
++    let mut opts = options(true, false);
++    opts.frameworks = vec!["AppKit".into()];
++    generate_swift_symbols(&catalog, &out, "macosx", &opts).unwrap();
++    let swift = fs::read_to_string(out).unwrap();
++
++    assert!(swift.contains("extension AppKit.NSColor"));
++    assert!(!swift.contains("UIKit"));
++    assert!(!swift.contains("SwiftUI"));
++}
