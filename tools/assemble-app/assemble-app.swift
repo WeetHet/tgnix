@@ -173,7 +173,7 @@ func writeInfoPlist(from source: URL, to destination: URL, variables: [String: S
     }
 }
 
-func compileAssetCatalog(_ catalog: URL, into resources: URL, config: Config, work: URL) -> [String: Any] {
+func compileAssetDocuments(_ documents: [URL], into resources: URL, config: Config, work: URL) -> [String: Any] {
     let partial = work.appendingPathComponent("assets-partial.plist")
     var arguments = [
         "--compile", resources.path,
@@ -181,19 +181,25 @@ func compileAssetCatalog(_ catalog: URL, into resources: URL, config: Config, wo
         "--minimum-deployment-target", config.deploymentTarget,
         "--output-partial-info-plist", partial.path,
     ]
-    var isDirectory: ObjCBool = false
-    let appIcon = catalog.appendingPathComponent(config.appIconName + ".appiconset")
-    if FileManager.default.fileExists(atPath: appIcon.path, isDirectory: &isDirectory), isDirectory.boolValue {
+    let providesAppIcon = documents.contains { document in
+        if document.pathExtension == "icon" {
+            return document.deletingPathExtension().lastPathComponent == config.appIconName
+        }
+        var isDirectory: ObjCBool = false
+        let appIcon = document.appendingPathComponent(config.appIconName + ".appiconset")
+        return FileManager.default.fileExists(atPath: appIcon.path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
+    if providesAppIcon {
         arguments += ["--app-icon", config.appIconName]
     }
-    run(config.actool, arguments + [catalog.path], quiet: true)
+    run(config.actool, arguments + documents.map(\.path), quiet: true)
     return readPropertyList(partial) as? [String: Any] ?? [:]
 }
 
 func copyResources(project: XcodeProject, config: Config, resources: URL, work: URL) -> [String: Any] {
     let sourceRoot = url(config.sourceRoot)
     let target = project.target(named: config.target)
-    var info: [String: Any] = [:]
+    var assetDocuments: [URL] = []
 
     // Metal sources are compiled when the app starts (see the Metal patch).
     for ref in project.fileReferences(of: target, phase: "PBXSourcesBuildPhase") {
@@ -228,14 +234,15 @@ func copyResources(project: XcodeProject, config: Config, resources: URL, work: 
             guard let catalog = config.assetCatalogs[path] else {
                 fail("no prepared asset catalog for \(path)")
             }
-            info.merge(compileAssetCatalog(url(catalog), into: resources, config: config, work: work)) { _, new in new }
+            assetDocuments.append(url(catalog))
         case "icon":
-            continue
+            assetDocuments.append(sourceRoot.appendingPathComponent(path))
         default:
             copy(sourceRoot.appendingPathComponent(path), into: resources)
         }
     }
-    return info
+    guard !assetDocuments.isEmpty else { return [:] }
+    return compileAssetDocuments(assetDocuments, into: resources, config: config, work: work)
 }
 
 func makeWritable(_ root: URL) {

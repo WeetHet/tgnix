@@ -7,8 +7,6 @@
   fetchFromGitHub,
   telegram-desktop,
   bundleIdentifier ? "org.nixos.telegram-macos",
-  apiId ? 9,
-  apiHash ? "3975f648bb682ee889f35483bc618d1c",
 }:
 let
   scope = lib.makeScope newScope (
@@ -19,7 +17,7 @@ let
     {
       version = "13.2.0";
       build = "283467";
-      inherit bundleIdentifier apiId apiHash;
+      inherit bundleIdentifier;
 
       sources = callPackage ./sources.nix { };
 
@@ -41,6 +39,8 @@ let
           ./patches/actool/0001-bom-internal-node-layout.patch
           ./patches/actool/0002-generate-swift-asset-symbols.patch
           ./patches/actool/0003-reproducible-pdf-renditions.patch
+          ./patches/actool/0004-compile-icon-bundles-with-asset-catalogs.patch
+          ./patches/actool/0005-follow-xcode-27-for-icon-bundles.patch
         ];
       });
 

@@ -20,17 +20,7 @@ jobs:
         with:
           name: ${{ vars.CACHIX_CACHE }}
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          pushFilter: '(-source$|-0006-configurable-identity\.patch$)'
-
-      - name: Write API credentials
-        env:
-          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-        run: |
-          if [ -n "$TELEGRAM_API_ID" ]; then
-            jq -n --arg id "$TELEGRAM_API_ID" --arg hash "$TELEGRAM_API_HASH" \
-              '{apiId: ($id | tonumber), apiHash: $hash}' > api-credentials.json
-          fi
+          pushFilter: '-source$'
 
       - name: Build
         run: nix build --print-build-logs .#default

@@ -10,8 +10,6 @@
   sources,
   version,
   bundleIdentifier,
-  apiId,
-  apiHash,
   telegram-api-generated,
   flat-serialization-generated,
   telegram-assets,
@@ -101,11 +99,9 @@ stdenv.mkDerivation {
     ./patches/0003-compile-metal-shaders-at-runtime.patch
     ./patches/0004-fix-local-package-paths.patch
     ./patches/0005-link-rust-engines-without-xcframeworks.patch
-    (replaceVars ./patches/0006-configurable-identity.patch {
-      inherit bundleIdentifier apiHash;
-      apiId = toString apiId;
-    })
+    (replaceVars ./patches/0006-configurable-identity.patch { inherit bundleIdentifier; })
     ./patches/0007-store-data-in-application-support.patch
+    ./patches/0008-read-api-credentials-at-runtime.patch
   ];
 
   postPatch = ''
