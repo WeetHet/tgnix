@@ -2,6 +2,7 @@
   lib,
   stdenvNoCC,
   pngdefry,
+  qpdf,
   sources,
   version,
 }:
@@ -11,7 +12,10 @@ stdenvNoCC.mkDerivation {
 
   src = "${sources.telegram-macos}/Telegram-Mac/Assets.xcassets";
 
-  nativeBuildInputs = [ pngdefry ];
+  nativeBuildInputs = [
+    pngdefry
+    qpdf
+  ];
 
   buildPhase = ''
     runHook preBuild
@@ -21,6 +25,15 @@ stdenvNoCC.mkDerivation {
       pngdefry -o "$defried" "$png" >/dev/null
       mv "$defried/$(basename "$png")" "$png"
     done
+
+    find . -iname '*.pdf' -exec qpdf \
+      --replace-input \
+      --deterministic-id \
+      --object-streams=generate \
+      --recompress-flate \
+      --no-warn \
+      --warning-exit-0 \
+      {} \;
     runHook postBuild
   '';
 

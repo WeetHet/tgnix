@@ -39,8 +39,7 @@ let
           ./patches/actool/0001-bom-internal-node-layout.patch
           ./patches/actool/0002-generate-swift-asset-symbols.patch
           ./patches/actool/0003-reproducible-pdf-renditions.patch
-          ./patches/actool/0004-compile-icon-bundles-with-asset-catalogs.patch
-          ./patches/actool/0005-follow-xcode-27-for-icon-bundles.patch
+          ./patches/actool/0004-icon-bundles-and-multi-catalog.patch
         ];
       });
 

@@ -1,0 +1,1132 @@
+diff --git a/src/car.rs b/src/car.rs
+index e970a9c..637abd7 100644
+--- a/src/car.rs
++++ b/src/car.rs
+@@ -196,6 +196,15 @@ pub trait KeyformatRendition {
+     }
+ }
+ 
++impl<T: KeyformatRendition + ?Sized> KeyformatRendition for &T {
++    fn direction(&self) -> u32 { (*self).direction() }
++    fn dim1(&self) -> u32 { (*self).dim1() }
++    fn dim2(&self) -> u32 { (*self).dim2() }
++    fn variant(&self) -> u32 { (*self).variant() }
++}
++
++pub const COREUI_VERSION: u32 = 1011;
++
+ pub fn make_carheader(rendition_count: u32) -> Vec<u8> {
+     make_carheader_versioned(rendition_count, 972)
+ }
+@@ -214,19 +223,18 @@ pub fn make_carheader_versioned(rendition_count: u32, coreui_version: u32) -> Ve
+ /// the rendition keys carry an idiom column.
+ pub fn make_carheader_full(
+     rendition_count: u32,
+-    coreui_version: u32,
++    _coreui_version: u32,
+     key_semantics: u32,
+ ) -> Vec<u8> {
+     let mut buf = vec![0u8; 436];
+     buf[0..4].copy_from_slice(b"RATC");
+-    (&mut buf[4..8]).write_u32::<LittleEndian>(coreui_version).unwrap();
++    (&mut buf[4..8]).write_u32::<LittleEndian>(COREUI_VERSION).unwrap();
+     (&mut buf[8..12]).write_u32::<LittleEndian>(17).unwrap();
+     (&mut buf[12..16]).write_u32::<LittleEndian>(0).unwrap();
+     (&mut buf[16..20])
+         .write_u32::<LittleEndian>(rendition_count)
+         .unwrap();
+-    let main_ver = format!("@(#)PROGRAM:CoreUI  PROJECT:CoreUI-{coreui_version}.1\n");
+-    let main_ver_bytes = main_ver.as_bytes();
++    let main_ver_bytes = b"@(#)PROGRAM:CoreUI  PROJECT:CoreUI-1011.4 [LAR]";
+     buf[20..20 + main_ver_bytes.len()].copy_from_slice(main_ver_bytes);
+     let ver_str = b"IBCocoaTouchImageCatalogTool-17.0\n";
+     buf[148..148 + ver_str.len()].copy_from_slice(ver_str);
+@@ -855,9 +863,36 @@ pub fn build_packed_asset_csi(
+ /// Reference to a rendition embedded in iconstack / IconGroup TLVs.
+ /// Apple encodes each as a 12-byte (attr, value) tuple covering element,
+ /// part and identifier — the other rendition-key attributes default to 0.
++#[derive(Clone, Default)]
+ pub struct LayerRef {
+     pub part: u16,
+     pub identifier: u16,
++    pub lighting: bool,
++    pub gradient: Option<String>,
++    pub group_style: Option<GroupStyle>,
++}
++
++#[derive(Debug, Clone, Copy)]
++pub struct GroupStyle {
++    pub blur_strength: f32,
++    pub specular: bool,
++    pub shadow_style: u32,
++    pub shadow_opacity: f32,
++}
++
++fn write_layer_name(buf: &mut Vec<u8>, name: Option<&str>) {
++    let name = name.unwrap_or("");
++    buf.write_u32::<LittleEndian>(name.len() as u32 + 1).unwrap();
++    buf.extend_from_slice(name.as_bytes());
++    buf.write_u8(0).unwrap();
++}
++
++fn make_layer_reserved_tlv(layer_count: usize) -> Vec<u8> {
++    let mut body = vec![0u8; 12 * layer_count + 8];
++    (&mut body[..4]).write_u32::<LittleEndian>(layer_count as u32).unwrap();
++    let mut tlv = tlv_header(0x03FE, body.len() as u32);
++    tlv.extend(body);
++    tlv
+ }
+ 
+ fn write_layer_key_fragment(buf: &mut Vec<u8>, r: &LayerRef) {
+@@ -887,11 +922,11 @@ pub fn build_iconstack_csi(name: &str, dim: u32, layers: &[LayerRef]) -> Vec<u8>
+     let mut t3fc = Vec::new();
+     t3fc.write_u32::<LittleEndian>(layers.len() as u32).unwrap();
+     t3fc.write_u32::<LittleEndian>(0).unwrap();
+-    for (i, _) in layers.iter().enumerate() {
+-        t3fc.write_u32::<LittleEndian>(if i == 0 { 0 } else { 2 }).unwrap();
+-        t3fc.write_u32::<LittleEndian>(0).unwrap();
+-        t3fc.write_u32::<LittleEndian>(1).unwrap();
+-        t3fc.write_u8(0).unwrap();
++    for (i, layer) in layers.iter().enumerate() {
++        let (mode, blur) = layer.group_style.map_or((if i == 0 { 0 } else { 2 }, 0.0), |s| (0, s.blur_strength));
++        t3fc.write_u32::<LittleEndian>(mode).unwrap();
++        t3fc.write_f32::<LittleEndian>(blur).unwrap();
++        write_layer_name(&mut t3fc, None);
+     }
+ 
+     // 0x3FD: 4 (count) + N × 20-byte entries + 4-byte trailer.
+@@ -900,6 +935,12 @@ pub fn build_iconstack_csi(name: &str, dim: u32, layers: &[LayerRef]) -> Vec<u8>
+     let mut t3fd = Vec::new();
+     t3fd.write_u32::<LittleEndian>(layers.len() as u32).unwrap();
+     for layer in layers {
++        if let Some(s) = layer.group_style {
++            for w in [s.specular as u32, s.shadow_style, s.shadow_opacity.to_bits(), 0, 0.5f32.to_bits()] {
++                t3fd.write_u32::<LittleEndian>(w).unwrap();
++            }
++            continue;
++        }
+         t3fd.extend(std::iter::repeat(0u8).take(16));
+         let v = if layer.part == PART_ICON_GROUP { 0.5 } else { 0.0 };
+         t3fd.write_f32::<LittleEndian>(v).unwrap();
+@@ -913,6 +954,7 @@ pub fn build_iconstack_csi(name: &str, dim: u32, layers: &[LayerRef]) -> Vec<u8>
+     tlv.extend(t3fc);
+     tlv.extend(tlv_header(0x03FD, t3fd.len() as u32));
+     tlv.extend(t3fd);
++    tlv.extend(make_layer_reserved_tlv(layers.len()));
+     tlv.extend(make_blend_opacity_tlv());
+     tlv.extend(make_layered_uti_tlv());
+     tlv.extend(make_exif_orientation_tlv(1));
+@@ -955,11 +997,10 @@ pub fn build_icongroup_csi(name: &str, child_dim: u32, layers: &[LayerRef]) -> V
+     let mut t3fc = Vec::new();
+     t3fc.write_u32::<LittleEndian>(layers.len() as u32).unwrap();
+     t3fc.write_u32::<LittleEndian>(0).unwrap();
+-    for _ in layers {
+-        t3fc.write_u32::<LittleEndian>(0).unwrap();
++    for layer in layers {
++        t3fc.write_u32::<LittleEndian>(layer.lighting as u32).unwrap();
+         t3fc.write_u32::<LittleEndian>(0).unwrap();
+-        t3fc.write_u32::<LittleEndian>(1).unwrap();
+-        t3fc.write_u8(0).unwrap();
++        write_layer_name(&mut t3fc, layer.gradient.as_deref());
+     }
+ 
+     // Same 20-byte-entry shape as iconstack 0x3FD, with image layers (the
+@@ -978,6 +1019,7 @@ pub fn build_icongroup_csi(name: &str, child_dim: u32, layers: &[LayerRef]) -> V
+     tlv.extend(t3fc);
+     tlv.extend(tlv_header(0x03FD, t3fd.len() as u32));
+     tlv.extend(t3fd);
++    tlv.extend(make_layer_reserved_tlv(layers.len()));
+     tlv.extend(make_blend_opacity_tlv());
+     tlv.extend(make_exif_orientation_tlv(1));
+ 
+diff --git a/src/catalog.rs b/src/catalog.rs
+index fe333e7..46a917b 100644
+--- a/src/catalog.rs
++++ b/src/catalog.rs
+@@ -324,6 +324,11 @@ impl AssetCatalog {
+         }
+     }
+ 
++    pub fn with_identifiers(mut self, identifiers: IndexMap<String, u16>) -> Self {
++        self.identifiers = identifiers;
++        self
++    }
++
+     pub fn get_locales_used(&self) -> Vec<String> {
+         let mut v: Vec<_> = self.locales_used.iter().cloned().collect();
+         v.sort();
+diff --git a/src/compiler.rs b/src/compiler.rs
+index 9ecec81..7dab684 100644
+--- a/src/compiler.rs
++++ b/src/compiler.rs
+@@ -7,6 +7,8 @@ use crate::bom::BomWriter;
+ use crate::car::{self, RenditionKeyParts};
+ use crate::catalog::{AssetCatalog, Facet, IconImage};
+ use crate::icns;
++use crate::icon_bundle::{icon_renditions, prepare_icon};
++use crate::name_hash::{assign_identifiers, hash_name};
+ use crate::packer::{self, PackedImage};
+ use anyhow::Result;
+ use byteorder::{LittleEndian, WriteBytesExt};
+@@ -16,31 +18,54 @@ use std::path::{Path, PathBuf};
+ 
+ #[allow(clippy::too_many_arguments)]
+ pub fn compile_catalog(
+-    xcassets_path: &Path,
+-    output_dir: &Path,
+-    platform: &str,
+-    min_deploy: &str,
+-    app_icon: Option<&str>,
+-    info_plist_path: Option<&Path>,
+-    accent_color: Option<&str>,
+-    widget_background_color: Option<&str>,
+-    standalone_icon_behavior: &str,
+-    include_languages: Option<Vec<String>>,
+-    development_region: Option<String>,
++    xcassets_path: &Path, output_dir: &Path, platform: &str, min_deploy: &str,
++    app_icon: Option<&str>, info_plist_path: Option<&Path>, accent_color: Option<&str>,
++    widget_background_color: Option<&str>, standalone_icon_behavior: &str,
++    include_languages: Option<Vec<String>>, development_region: Option<String>,
+     plist_localizations: bool,
++) -> Result<Vec<PathBuf>> {
++    compile_catalog_with_icon(
++        xcassets_path, None, output_dir, platform, min_deploy, app_icon, info_plist_path,
++        accent_color, widget_background_color, standalone_icon_behavior,
++        include_languages, development_region, plist_localizations,
++    )
++}
++
++#[allow(clippy::too_many_arguments)]
++pub fn compile_catalog_with_icon(
++    xcassets_path: &Path, icon_path: Option<&Path>, output_dir: &Path, platform: &str,
++    min_deploy: &str, app_icon: Option<&str>, info_plist_path: Option<&Path>,
++    accent_color: Option<&str>, widget_background_color: Option<&str>,
++    standalone_icon_behavior: &str, include_languages: Option<Vec<String>>,
++    development_region: Option<String>, plist_localizations: bool,
+ ) -> Result<Vec<PathBuf>> {
+     fs::create_dir_all(output_dir)?;
+     let has_icon = app_icon.is_some();
+ 
+-    let mut catalog = AssetCatalog::new(
+-        xcassets_path.to_path_buf(),
+-        platform.to_string(),
+-        min_deploy.to_string(),
+-        app_icon.map(|s| s.to_string()),
+-        include_languages,
+-        development_region,
++    let icon = icon_path.map(prepare_icon).transpose()?.flatten();
++    let icon_is_app_icon = icon.as_ref().is_some_and(|ic| app_icon == Some(ic.facet_prefix.as_str()));
++    let cat_app_icon = if icon_is_app_icon { None } else { app_icon };
++    let mk_cat = || AssetCatalog::new(
++        xcassets_path.to_path_buf(), platform.to_string(), min_deploy.to_string(),
++        cat_app_icon.map(str::to_string), include_languages.clone(), development_region.clone(),
+     );
+-    let (mut renditions, facets) = catalog.parse()?;
++    let mut catalog = mk_cat();
++    let (mut renditions, mut facets) = catalog.parse()?;
++    let icon_names = icon.as_ref().map_or_else(Vec::new, |ic| ic.facet_names());
++    let identifiers = assign_identifiers(facets.keys().cloned().chain(icon_names));
++    if facets.iter().any(|(n, f)| identifiers.get(n) != Some(&f.identifier)) {
++        catalog = mk_cat().with_identifiers(identifiers.clone());
++        (renditions, facets) = catalog.parse()?;
++    }
++    let mut icon_rends = Vec::new();
++    if let Some(ic) = &icon {
++        let ids = |n: &str| identifiers.get(n).copied().unwrap_or_else(|| hash_name(n));
++        let (rends, icon_facets) = icon_renditions(ic, &ids, platform, min_deploy, false, car::PART_ICON_COMPOSER)?;
++        icon_rends = rends;
++        for (name, element, part, identifier) in icon_facets {
++            facets.insert(name, Facet { element, part, identifier });
++        }
++    }
+ 
+     let deploy_ver: (u32, u32) = {
+         let mut parts = min_deploy.split('.');
+@@ -86,7 +111,8 @@ pub fn compile_catalog(
+     let keyformat = if car::is_idiom_platform(platform) {
+         car::compute_keyformat_ios(&renditions, uses_dim1)
+     } else {
+-        car::compute_keyformat(&renditions, uses_dim1)
++        let all: Vec<&car::Rendition> = renditions.iter().chain(&icon_rends).collect();
++        car::compute_keyformat(&all, uses_dim1)
+     };
+ 
+     for rend in &mut renditions {
+@@ -274,6 +300,11 @@ pub fn compile_catalog(
+         all_entries.push((key, csi));
+     }
+ 
++    for rend in &mut icon_rends {
++        rend.keyformat = keyformat.clone();
++        all_entries.push((rend.build_rendition_key(), rend.build_csi()));
++    }
++
+     all_entries.sort_by(|a, b| a.0.cmp(&b.0));
+ 
+     let mut bom = BomWriter::new();
+@@ -317,6 +348,10 @@ pub fn compile_catalog(
+             ap_entries.push((b"UIAppearanceDark".to_vec(), v_dark));
+         }
+         bom.add_tree("APPEARANCEKEYS", &ap_entries, 4096);
++    } else if icon.is_some() {
++        let mut ap = car::make_appearancekeys_entries();
++        ap.sort_by(|a, b| a.0.cmp(&b.0));
++        bom.add_tree("APPEARANCEKEYS", &ap, 4096);
+     } else if has_appearances {
+         let mut ap_entries: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
+         let mut v1 = Vec::new();
+@@ -334,7 +369,7 @@ pub fn compile_catalog(
+         car::make_extended_metadata(platform, min_deploy),
+     );
+ 
+-    let bitmap_entries = build_bitmapkeys(&facets, &all_entries, &keyformat);
++    let bitmap_entries = build_bitmapkeys(&facets, &all_entries, &keyformat, icon.is_some());
+     bom.add_raw_key_tree("BITMAPKEYS", &bitmap_entries, 1024);
+ 
+     let produce_car = !all_entries.is_empty();
+@@ -367,6 +402,10 @@ pub fn compile_catalog(
+                 fs::copy(&loose.src, &dest)?;
+                 output_files.push(fs::canonicalize(&dest).unwrap_or(dest));
+             }
++        } else if let (true, Some(ic)) = (icon_is_app_icon, &icon) {
++            let icns_path = output_dir.join(format!("{icon_name}.icns"));
++            ic.write_icns(&icns_path)?;
++            output_files.push(fs::canonicalize(&icns_path).unwrap_or(icns_path));
+         } else if standalone_icon_behavior != "none" {
+             let icons = catalog.get_icon_images()?;
+             if !icons.is_empty() {
+@@ -408,8 +447,10 @@ fn build_bitmapkeys(
+     facets: &IndexMap<String, Facet>,
+     rendition_entries: &[(Vec<u8>, Vec<u8>)],
+     keyformat: &[u16],
++    appearance_is_wildcard: bool,
+ ) -> Vec<(u32, Vec<u8>)> {
+-    let wildcard_attrs: std::collections::HashSet<u16> = [1, 2, 17].into_iter().collect();
++    let mut wildcard_attrs: std::collections::HashSet<u16> = [1, 2, 17].into_iter().collect();
++    if appearance_is_wildcard { wildcard_attrs.insert(7); }
+ 
+     let mut id_keys: IndexMap<u16, Vec<Vec<u16>>> = IndexMap::new();
+     let id_pos = keyformat.iter().position(|t| *t == 17);
+diff --git a/src/icon_bundle.rs b/src/icon_bundle.rs
+index 21b217a..a09883c 100644
+--- a/src/icon_bundle.rs
++++ b/src/icon_bundle.rs
+@@ -14,7 +14,7 @@ use std::fs;
+ use std::path::{Path, PathBuf};
+ 
+ /// One facet entry in the FACETKEYS tree: (facet_name, element, part, identifier).
+-type FacetEntry = (String, u16, Option<u16>, u16);
++pub type FacetEntry = (String, u16, Option<u16>, u16);
+ 
+ /// Bundle stem used as the prefix for asset facet names: e.g.
+ /// `<stem>_Assets/<layer_name>`. Matches Apple's actool naming.
+@@ -122,26 +122,29 @@ pub fn is_icon_bundle(path: &Path) -> bool {
+     path.extension().and_then(|s| s.to_str()) == Some("icon")
+ }
+ 
+-#[allow(clippy::too_many_arguments)]
+-pub fn compile_icon_bundle(
+-    icon_path: &Path,
+-    output_dir: &Path,
+-    platform: &str,
+-    min_deploy: &str,
+-    app_icon: Option<&str>,
+-    info_plist_path: Option<&Path>,
+-    accent_color: Option<&str>,
+-    standalone_icon_behavior: &str,
+-) -> Result<Vec<PathBuf>> {
+-    fs::create_dir_all(output_dir)?;
+-    let bundle_stem = icon_path
+-        .file_stem()
+-        .unwrap_or_default()
+-        .to_string_lossy()
+-        .to_string();
+-    // --app-icon controls the .icns filename and Info.plist value, but
+-    // Apple's actool always names the in-CAR facet after the bundle stem.
+-    let icon_name = app_icon.map(|s| s.to_string()).unwrap_or(bundle_stem.clone());
++pub struct PreparedIcon {
++    pub facet_prefix: String,
++    layer_assets: Vec<LayerAsset>,
++    group_facet_names: Vec<String>,
++    color_assets: Vec<ColorAsset>,
++    gradient_assets: Vec<GradientAsset>,
++    groups: Vec<crate::icon_json::Group>,
++    composited: Vec<Vec<u8>>,
++}
++
++impl PreparedIcon {
++    pub fn facet_names(&self) -> Vec<String> {
++        let mut out = vec![self.facet_prefix.clone()];
++        out.extend(self.group_facet_names.iter().cloned());
++        out.extend(self.layer_assets.iter().map(|a| a.facet_name.clone()));
++        out.extend(self.color_assets.iter().map(|c| c.facet_name.clone()));
++        out.extend(self.gradient_assets.iter().map(|g| g.facet_name.clone()));
++        out
++    }
++    pub fn write_icns(&self, path: &Path) -> Result<()> { write_icns(&self.composited, path) }
++}
++
++pub fn prepare_icon(icon_path: &Path) -> Result<Option<PreparedIcon>> {
+ 
+     let icon_json_path = icon_path.join("icon.json");
+     let icon_json_text = fs::read_to_string(&icon_json_path).map_err(|e| {
+@@ -165,7 +168,7 @@ pub fn compile_icon_bundle(
+ 
+     let source_images = find_all_source_images(icon_path, &icon_json_value);
+     if source_images.is_empty() {
+-        return Ok(Vec::new());
++        return Ok(None);
+     }
+     let facet_prefix = bundle_facet_prefix(icon_path);
+     let layer_assets = collect_layer_assets(icon_path, &parsed, &facet_prefix);
+@@ -198,127 +201,46 @@ pub fn compile_icon_bundle(
+         fill_assets(&facet_prefix, parsed.fill.as_ref(), &parsed)
+             .unwrap_or_else(|| (Vec::new(), Vec::new()));
+ 
+-    let mut output_files: Vec<PathBuf> = Vec::new();
+-
+-    // Route both PNG- and SVG-source `.icon` bundles through the same
+-    // IconComposer emit path. SVG layers are rasterized to PNGs in a
+-    // temp dir at 1024x1024 (full size for the layer asset) and at each
+-    // MACOS_ICON_SIZE (for the multisize + atlas pipeline).
+-    // Scratch dir for rasterized PNGs from SVG layers and the per-scale
+-    // resized images. Includes a monotonically incrementing counter so
+-    // concurrent compiles in the same process (e.g. parallel integration
+-    // tests) don't share the same path and tear each other down.
+-    let tmp_seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+-    let tmpdir = std::env::temp_dir().join(format!(
+-        "actool_icon_{}_{}",
+-        std::process::id(),
+-        tmp_seq
+-    ));
+-    fs::create_dir_all(&tmpdir)?;
+-    let primary_source = &source_images[0];
+-    let primary_is_svg = is_svg_path(primary_source);
+-
+-    // (filepath, pixel_size, scale) — fed to build_icon_car
+-    let mut icon_images: Vec<(PathBuf, u32, u32)> = Vec::new();
+-    if primary_is_svg {
+-        let svg_data = fs::read(primary_source)?;
+-        let (sw, sh) = crate::svg_raster::parse_svg_dimensions(&svg_data);
+-        if sw == 0 || sh == 0 {
+-            anyhow::bail!(
+-                "could not determine intrinsic size of {}",
+-                primary_source.display()
+-            );
+-        }
+-        for (point_size, scale) in MACOS_ICON_SIZES {
+-            let pixel_size = point_size * scale;
+-            let bgra =
+-                crate::svg_raster::rasterize_svg(&svg_data, *point_size, *point_size, *scale)?;
+-            let mut rgba = bgra.clone();
+-            for px in rgba.chunks_exact_mut(4) {
+-                px.swap(0, 2);
+-            }
+-            let img = image::RgbaImage::from_raw(pixel_size, pixel_size, rgba)
+-                .ok_or_else(|| anyhow::anyhow!("svg rasterization size mismatch"))?;
+-            let filename = format!("Icon{pixel_size}x{pixel_size}.png");
+-            let filepath = tmpdir.join(&filename);
+-            img.save(&filepath)?;
+-            icon_images.push((filepath, pixel_size, *scale));
+-        }
+-    } else {
+-        let src_img = image::open(primary_source)?.to_rgba8();
+-        for (point_size, scale) in MACOS_ICON_SIZES {
+-            let pixel_size = point_size * scale;
+-            let resized = image::imageops::resize(
+-                &src_img,
+-                pixel_size,
+-                pixel_size,
+-                FilterType::Lanczos3,
+-            );
+-            let filename = format!("Icon{pixel_size}x{pixel_size}.png");
+-            let filepath = tmpdir.join(&filename);
+-            resized.save(&filepath)?;
+-            icon_images.push((filepath, pixel_size, *scale));
+-        }
+-    }
+-
+-    // SVG-sourced layers are emitted as Vector renditions (raw SVG) by
+-    // build_icon_car, so they pass through untouched here.
+-    // Apple emits the light+dark appearance-variant axis (a second set of
+-    // pre-rendered sized renditions + an alternate atlas keyed on attribute
+-    // 24 = 1) for a **single-group** icon that declares any `appearance: dark`
+-    // specialization — not only a top-level `fill-specializations`. KYA has
+-    // `fill-specializations: null` at the top level but a dark layer fill, and
+-    // Apple still emits 33 renditions with attr 24 = [0, 1]; gating on the
+-    // top-level block alone dropped its entire dark variant. **Multi-group**
+-    // icons never carry the axis even with dark content (transmission's 3 groups
+-    // and Rectangle's 2 → attr 24 absent in Apple's output) — their per-group
+-    // stacks are recomposed live instead. A `tinted` appearance never triggers
+-    // it (tint mode is a live system recolour, never a stored variant).
+-    let emit_variant_axis =
+-        parsed.groups.len() == 1 && json_has_dark_appearance(&icon_json_value);
+-
+-    // Pre-render the full layer stack (all layers, positioned, with glass
+-    // shading / blend modes / opacity) at each icon size, aligned with
+-    // `icon_images` — per appearance, since blend modes and fills differ
+-    // between light and dark. The primary variant uses the light stack, the
+-    // alternate (when the variant axis is active) the dark stack.
+-    use crate::icon_effects::Appearance;
++    use crate::icon_effects::{Appearance, ShadowKind, ShadowSpec};
+     let light_layers = collect_stack_layers(icon_path, &parsed, Appearance::Light);
+-    let dark_layers = collect_stack_layers(icon_path, &parsed, Appearance::Dark);
+-    // Frosted-glass layers multiply the background gradient, so the stack
+-    // renderer needs the same fill the compositor will draw under it. The
+-    // solid-fill case uses the flat solid colour for the light background.
+-    let (light_fill, dark_fill) =
+-        resolve_background_fills(&parsed, &gradient_assets, &color_assets);
+-    let mut light_stacks: Vec<Vec<u8>> = Vec::with_capacity(MACOS_ICON_SIZES.len());
+-    let mut dark_stacks: Vec<Vec<u8>> = Vec::with_capacity(MACOS_ICON_SIZES.len());
++    let mut layer_fills: Vec<Option<crate::icon_render::GradientFill>> = parsed.groups.iter()
++        .flat_map(|g| &g.layers)
++        .filter(|l| l.hidden != Some(true) && l.image_name.as_deref().is_some_and(|n| icon_path.join("Assets").join(n).exists() || icon_path.join(n).exists()))
++        .map(|l| default_layer_fill(l, &color_assets, &gradient_assets))
++        .collect();
++    layer_fills.reverse();
++    let (light_fill, _) = resolve_background_fills(&parsed, &gradient_assets, &color_assets);
++    let icon_shadow = Some(ShadowSpec { kind: ShadowKind::Neutral, opacity: 0.5 });
++    let mut composited = Vec::with_capacity(MACOS_ICON_SIZES.len());
+     for (point_size, scale) in MACOS_ICON_SIZES {
+         let px = point_size * scale;
+-        light_stacks.push(render_layer_stack(&light_layers, px, light_fill.as_ref())?);
+-        if emit_variant_axis {
+-            let dfill = dark_fill.as_ref().or(light_fill.as_ref());
+-            dark_stacks.push(render_layer_stack(&dark_layers, px, dfill)?);
+-        }
++        let stack = render_layer_stack_with_fills(&light_layers, &layer_fills, px, light_fill.as_ref())?;
++        let shadow = shadow_params(icon_shadow, px);
++        composited.push(
++            light_fill.as_ref()
++                .and_then(|f| crate::icon_render::composite_icon(px, f, &stack, shadow.as_ref()))
++                .unwrap_or(stack),
++        );
+     }
++    Ok(Some(PreparedIcon {
++        facet_prefix, layer_assets, group_facet_names, color_assets, gradient_assets,
++        groups: parsed.groups, composited,
++    }))
++}
+ 
++#[allow(clippy::too_many_arguments)]
++pub fn compile_icon_bundle(
++    icon_path: &Path, output_dir: &Path, platform: &str, min_deploy: &str,
++    app_icon: Option<&str>, info_plist_path: Option<&Path>,
++    accent_color: Option<&str>, standalone_icon_behavior: &str,
++) -> Result<Vec<PathBuf>> {
++    fs::create_dir_all(output_dir)?;
++    let bundle_stem = icon_path.file_stem().unwrap_or_default().to_string_lossy().to_string();
++    let icon_name = app_icon.map(str::to_string).unwrap_or_else(|| bundle_stem.clone());
++    let Some(icon) = prepare_icon(icon_path)? else { return Ok(Vec::new()); };
++    let mut output_files: Vec<PathBuf> = Vec::new();
+     let car_path = output_dir.join("Assets.car");
+-    build_icon_car(
+-        &car_path,
+-        &facet_prefix,
+-        &icon_images,
+-        &layer_assets,
+-        &group_facet_names,
+-        &color_assets,
+-        &gradient_assets,
+-        &parsed.groups,
+-        &light_stacks,
+-        &dark_stacks,
+-        light_fill.as_ref(),
+-        dark_fill.as_ref(),
+-        emit_variant_axis,
+-        platform,
+-        min_deploy,
+-    )?;
++    build_icon_car(&car_path, &icon, platform, min_deploy)?;
+     output_files.push(fs::canonicalize(&car_path).unwrap_or(car_path));
+ 
+     // Apple's empirical rule for `.icon` bundles: emit `<icon_name>.icns`
+@@ -329,13 +251,12 @@ pub fn compile_icon_bundle(
+     let names_match = icon_name == bundle_stem;
+     if names_match {
+         let icns_path = output_dir.join(format!("{icon_name}.icns"));
+-        crate::icns::create_icns(&icon_images, &icns_path)?;
++        icon.write_icns(&icns_path)?;
+         if icns_path.exists() {
+             output_files.push(fs::canonicalize(&icns_path).unwrap_or(icns_path));
+         }
+     }
+ 
+-    let _ = fs::remove_dir_all(&tmpdir);
+     let _ = accent_color;
+     let _ = standalone_icon_behavior;
+ 
+@@ -820,10 +741,20 @@ fn composite_blend(dst: &mut [u8], src: &[u8], mode: BlendMode) {
+ /// a near-black overlay at low opacity that darkens toward the bottom (the
+ /// concave-sphere shading measured from scrumdinger, lum ≈ 232 at the centre,
+ /// 225 lower, vs a white background). Non-glass layers composite normally.
++#[cfg(test)]
+ fn render_layer_stack(
+     layers: &[StackLayer],
+     pixel_size: u32,
+     gradient: Option<&crate::icon_render::GradientFill>,
++) -> Result<Vec<u8>> {
++    render_layer_stack_with_fills(layers, &[], pixel_size, gradient)
++}
++
++fn render_layer_stack_with_fills(
++    layers: &[StackLayer],
++    fills: &[Option<crate::icon_render::GradientFill>],
++    pixel_size: u32,
++    gradient: Option<&crate::icon_render::GradientFill>,
+ ) -> Result<Vec<u8>> {
+     let w = pixel_size as usize;
+     let n = w * w;
+@@ -852,7 +783,7 @@ fn render_layer_stack(
+     // (source, w, h) so each is rasterized once per render.
+     let mut raster_cache: std::collections::HashMap<(PathBuf, u32, u32), Vec<u8>> =
+         std::collections::HashMap::new();
+-    for layer in layers {
++    for (li, layer) in layers.iter().enumerate() {
+         // Render at the layer's native aspect, scaled by base·group·layer (so a
+         // non-1024 / non-square SVG keeps its proportions), then blit centred +
+         // translated per its resolved placement.
+@@ -868,6 +799,21 @@ fn render_layer_stack(
+         let half = pixel_size as f32 / 2.0;
+         let ox = (half + layer.tx * f - rw as f32 / 2.0).round() as i64;
+         let oy = (half + layer.ty * f - rh as f32 / 2.0).round() as i64;
++        let mut filled;
++        let src: &[u8] = if let Some(fill) = fills.get(li).and_then(Option::as_ref) {
++            filled = src.clone();
++            for ly in 0..rh {
++                for lx in 0..rw {
++                    let si = ((ly * rw + lx) * 4) as usize;
++                    if filled[si + 3] == 0 { continue; }
++                    let x = (ox + lx).clamp(0, w as i64 - 1) as u32;
++                    let y = (w as i64 - 1 - (oy + ly).clamp(0, w as i64 - 1)) as u32;
++                    let rgb = fill.sample(x, y, pixel_size);
++                    for c in 0..3 { filled[si + c] = (rgb[c].clamp(0.0, 1.0) * 255.0).round() as u8; }
++                }
++            }
++            &filled
++        } else { src.as_slice() };
+         for ly in 0..rh {
+             let cy = oy + ly;
+             if cy < 0 || cy >= w as i64 {
+@@ -1076,25 +1022,14 @@ fn find_all_source_images(bundle: &Path, json: &serde_json::Value) -> Vec<PathBu
+     out
+ }
+ 
+-#[allow(clippy::too_many_arguments)]
+-fn build_icon_car(
+-    car_path: &Path,
+-    icon_name: &str,
+-    icon_images: &[(PathBuf, u32, u32)],
+-    layer_assets: &[LayerAsset],
+-    group_facet_names: &[String],
+-    color_assets: &[ColorAsset],
+-    gradient_assets: &[GradientAsset],
+-    groups: &[crate::icon_json::Group],
+-    light_stacks: &[Vec<u8>],
+-    dark_stacks: &[Vec<u8>],
+-    light_fill: Option<&crate::icon_render::GradientFill>,
+-    dark_fill: Option<&crate::icon_render::GradientFill>,
+-    emit_variant_axis: bool,
+-    platform: &str,
+-    min_deploy: &str,
+-) -> Result<()> {
+-    let ident = hash_name(icon_name);
++pub fn icon_renditions(
++    icon: &PreparedIcon, ids: &dyn Fn(&str) -> u16,
++    platform: &str, min_deploy: &str, pack: bool, main_facet_part: u16,
++) -> Result<(Vec<Rendition>, Vec<FacetEntry>)> {
++    let PreparedIcon { facet_prefix: icon_name, layer_assets, group_facet_names, color_assets, gradient_assets, groups, composited } = icon;
++    let icon_images: Vec<_> = MACOS_ICON_SIZES.iter().map(|&(pt, s)| (PathBuf::new(), pt * s, s)).collect();
++    let (light_stacks, dark_stacks, light_fill, dark_fill, emit_variant_axis): (&[Vec<u8>], &[Vec<u8>], Option<&crate::icon_render::GradientFill>, Option<&crate::icon_render::GradientFill>, bool) = (composited, &[], None, None, false);
++    let ident = ids(icon_name);
+     // The actual keyformat is computed from the renditions below — only the
+     // attributes they exercise survive. .icon catalogs typically end up with
+     // [7, 13, 1, 2, 3, 17, 9, 11, 12] (no direction, no dim1, no variant).
+@@ -1202,7 +1137,7 @@ fn build_icon_car(
+                 *scale,
+                 "NSAppearanceNameSystem",
+             );
+-            if ATLAS_POINT_SIZES.contains(&point_size) {
++            if pack && ATLAS_POINT_SIZES.contains(&point_size) {
+                 let mut pi = crate::packer::PackedImage::new(
+                     name.clone(),
+                     ident as u32,
+@@ -1355,14 +1290,14 @@ fn build_icon_car(
+     let mut facets: Vec<FacetEntry> = vec![(
+         icon_name.to_string(),
+         car::ELEMENT_UNIVERSAL,
+-        Some(car::PART_ICON),
++        Some(main_facet_part),
+         ident,
+     )];
+     // Group facets — `<stem>/<group_name>` — appear in Apple's FACETKEYS
+     // alongside the main icon. We don't emit IconGroup renditions yet, but
+     // registering the facet lets CoreUI enumerate them.
+     for gname in group_facet_names {
+-        let gid = hash_name(gname);
++        let gid = ids(gname);
+         facets.push((
+             gname.clone(),
+             car::ELEMENT_UNIVERSAL,
+@@ -1371,7 +1306,7 @@ fn build_icon_car(
+         ));
+     }
+     for asset in layer_assets {
+-        let asset_ident = hash_name(&asset.facet_name);
++        let asset_ident = ids(&asset.facet_name);
+         let is_svg = asset
+             .source_path
+             .extension()
+@@ -1446,7 +1381,7 @@ fn build_icon_car(
+     }
+ 
+     for color in color_assets {
+-        let cident = hash_name(&color.facet_name);
++        let cident = ids(&color.facet_name);
+         let csi = car::build_icon_color_csi(
+             &color.facet_name,
+             color.colorspace_id,
+@@ -1482,7 +1417,7 @@ fn build_icon_car(
+     }
+ 
+     for grad in gradient_assets {
+-        let gident = hash_name(&grad.facet_name);
++        let gident = ids(&grad.facet_name);
+         let stops: Vec<(f32, &str)> = grad
+             .stops
+             .iter()
+@@ -1528,7 +1463,7 @@ fn build_icon_car(
+         && !layer_assets.is_empty()
+         && !gradient_assets.is_empty();
+     if layered {
+-        let main_ident = hash_name(icon_name);
++        let main_ident = ids(icon_name);
+         let stack_name = format!("{icon_name}.iconstack");
+         // Each group becomes a PART_ICON_GROUP facet whose IconGroup rendition
+         // references that group's own image layers (PART_REGULAR). Previously
+@@ -1536,14 +1471,19 @@ fn build_icon_car(
+         // FACETKEYS entry but no rendition — absent from BITMAPKEYS, it made
+         // CUICatalog return "no images" (Rectangle's Overlay facet). Build the
+         // per-group ident + layer refs so every group resolves.
+-        let group_infos: Vec<(u16, Vec<car::LayerRef>)> = group_facet_names
++        let group_infos: Vec<(u16, Option<car::GroupStyle>, Vec<(car::LayerRef, Option<String>)>)> = group_facet_names
+             .iter()
+             .zip(groups.iter())
+             .map(|(facet, g)| {
+-                let ident = hash_name(facet);
+-                let layer_refs: Vec<car::LayerRef> = g
+-                    .layers
+-                    .iter()
++                let style = if g.blur_material.is_none() && g.specular.is_none() && g.shadow.is_none() { None } else {
++                    Some(car::GroupStyle {
++                        blur_strength: g.blur_material.as_ref().and_then(|v| v.as_f64()).unwrap_or(0.0) as f32,
++                        specular: g.specular.unwrap_or(false),
++                        shadow_style: match g.shadow.as_ref().map(|s| s.kind.as_str()) { Some("none") => 0, Some("layer-color") => 2, _ => 1 },
++                        shadow_opacity: g.shadow.as_ref().and_then(|s| s.opacity).unwrap_or(0.5),
++                    })
++                };
++                let layer_refs: Vec<_> = g.layers.iter().rev()
+                     .filter(|l| l.hidden != Some(true))
+                     .filter_map(|l| {
+                         let img = l.image_name.as_deref()?;
+@@ -1551,20 +1491,24 @@ fn build_icon_car(
+                             .file_stem()
+                             .and_then(|s| s.to_str())
+                             .unwrap_or(img);
+-                        Some(car::LayerRef {
++                        let lr = car::LayerRef {
+                             part: car::PART_REGULAR,
+-                            identifier: hash_name(&format!("{icon_name}_Assets/{stem}")),
+-                        })
++                            identifier: ids(&format!("{icon_name}_Assets/{stem}")),
++                            lighting: l.glass == Some(true),
++                            gradient: layer_gradient_name(l, false, color_assets, gradient_assets),
++                            group_style: None,
++                        };
++                        Some((lr, layer_gradient_name(l, true, color_assets, gradient_assets)))
+                     })
+                     .collect();
+-                (ident, layer_refs)
++                (ids(facet), style, layer_refs)
+             })
+-            .filter(|(_, refs)| !refs.is_empty())
++            .filter(|(_, _, refs)| !refs.is_empty())
+             .collect();
+         // Map appearance ID -> gradient facet name. 1=DarkAqua uses the
+         // second (dark) gradient; 8=Aqua and 10=Tintable use the first.
+-        let grad1_ident = hash_name(&gradient_assets[0].facet_name);
+-        let grad2_ident = hash_name(
++        let grad1_ident = ids(&gradient_assets[0].facet_name);
++        let grad2_ident = ids(
+             &gradient_assets
+                 .get(1)
+                 .map(|g| g.facet_name.clone())
+@@ -1578,11 +1522,14 @@ fn build_icon_car(
+             let mut stack_layers = vec![car::LayerRef {
+                 part: car::PART_ICON_GRADIENT,
+                 identifier: grad_id,
++                ..Default::default()
+             }];
+-            for (ident, _) in group_infos.iter().rev() {
++            for (ident, style, _) in group_infos.iter().rev() {
+                 stack_layers.push(car::LayerRef {
+                     part: car::PART_ICON_GROUP,
+                     identifier: *ident,
++                    group_style: *style,
++                    ..Default::default()
+                 });
+             }
+             let stack_csi = car::build_iconstack_csi(&stack_name, 1024, &stack_layers);
+@@ -1606,8 +1553,13 @@ fn build_icon_car(
+                 ..Rendition::default()
+             });
+ 
+-            for (group_ident, layer_refs) in &group_infos {
+-                let group_csi = car::build_icongroup_csi("IconGroup", 1024, layer_refs);
++            for (group_ident, _, layer_refs) in &group_infos {
++                let refs: Vec<car::LayerRef> = layer_refs.iter()
++                    .map(|(r, dark)| car::LayerRef {
++                        gradient: if appearance == 1 { dark.clone() } else { r.gradient.clone() },
++                        ..r.clone()
++                    }).collect();
++                let group_csi = car::build_icongroup_csi("IconGroup", 1024, &refs);
+                 renditions.push(Rendition {
+                     name: "IconGroup".to_string(),
+                     identifier: *group_ident,
+@@ -1631,6 +1583,13 @@ fn build_icon_car(
+         }
+     }
+ 
++    Ok((renditions, facets))
++}
++
++fn build_icon_car(car_path: &Path, icon: &PreparedIcon, platform: &str, min_deploy: &str) -> Result<()> {
++    let (mut renditions, facets) =
++        icon_renditions(icon, &hash_name, platform, min_deploy, true, car::PART_ICON)?;
++
+     let keyformat = car::compute_keyformat(&renditions, false);
+     for rend in &mut renditions {
+         rend.keyformat = keyformat.clone();
+@@ -1688,7 +1647,97 @@ fn comps_to_rgb(comps: &[f64]) -> Option<[f64; 3]> {
+ }
+ 
+ fn color_to_rgb(c: &ColorAsset) -> [f64; 3] {
+-    comps_to_rgb(&c.components).unwrap_or([0.0, 0.0, 0.0])
++    srgb_components(c.colorspace_id, &c.components).unwrap_or([0.0, 0.0, 0.0])
++}
++
++fn srgb_components(colorspace_id: u32, comps: &[f64]) -> Option<[f64; 3]> {
++    let rgb = comps_to_rgb(comps)?;
++    Some(if colorspace_id == 3 { display_p3_to_srgb(rgb) } else { rgb })
++}
++
++fn display_p3_to_srgb(rgb: [f64; 3]) -> [f64; 3] {
++    let lin = |c: f64| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
++    let enc = |c: f64| { let c = c.clamp(0.0, 1.0); if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 } };
++    let [r, g, b] = rgb.map(lin);
++    [enc(1.224_940_2 * r - 0.224_940_4 * g), enc(-0.042_056_9 * r + 1.042_057_1 * g), enc(-0.019_637_6 * r - 0.078_636_1 * g + 1.098_273_5 * b)]
++}
++
++fn grad_for(val: &serde_json::Value, app: Option<&str>, colors: &[ColorAsset], gradients: &[GradientAsset]) -> Option<String> {
++    let g = |v: f64| (v as f32) as f64;
++    let (kind, geom, stops) = if let Some(s) = val.as_str() {
++        let (t, b) = keyword_bg_pair(s, app)?;
++        (1, [0.5, 0.0, 0.5, 1.0], vec![(0.0, 2, vec![g(t), g(1.0)]), (1.0, 2, vec![g(b), g(1.0)])])
++    } else {
++        let obj = val.as_object()?;
++        let geom = parse_orientation(obj);
++        if let Some(arr) = obj.get("linear-gradient").and_then(|x| x.as_array()) {
++            let specs: Vec<_> = arr.iter().filter_map(|x| x.as_str()).collect();
++            if specs.len() < 2 { return None; }
++            let s = specs.iter().enumerate()
++                .map(|(i, sp)| parse_color_spec(sp).map(|(cs, c)| (i as f32 / (specs.len() - 1) as f32, cs, c)))
++                .collect::<Option<Vec<_>>>()?;
++            (1, geom, s)
++        } else {
++            let (cs, c) = parse_color_spec(obj.get("automatic-gradient")?.as_str()?)?;
++            (0, geom, vec![(0.0, cs, c)])
++        }
++    };
++    gradients.iter().rev().find(|g| {
++        g.kind == kind && g.geometry == geom && g.stops.len() == stops.len()
++            && g.stops.iter().zip(&stops).all(|((gp, cn), (tp, tc, tcomp))|
++                gp == tp && colors.iter().find(|c| &c.facet_name == cn).is_some_and(|c| c.colorspace_id == *tc && &c.components == tcomp)
++            )
++    }).map(|g| g.facet_name.clone())
++}
++
++fn layer_gradient_name(layer: &crate::icon_json::Layer, dark: bool, colors: &[ColorAsset], gradients: &[GradientAsset]) -> Option<String> {
++    let spec_val = |app: Option<&str>| {
++        layer.fill_specializations.as_ref()?.iter().find(|s| s.get("appearance").and_then(|a| a.as_str()) == app)?.get("value")
++    };
++    if dark {
++        if let Some(v) = spec_val(Some("dark")) {
++            if v.as_str() == Some("automatic") { return None; }
++            if let g @ Some(_) = grad_for(v, Some("dark"), colors, gradients) { return g; }
++        }
++    }
++    if let Some(Fill::Structured(v)) = &layer.fill {
++        if let g @ Some(_) = grad_for(v, None, colors, gradients) { return g; }
++    }
++    let v = spec_val(None)?;
++    if v.as_str() == Some("automatic") { return None; }
++    grad_for(v, None, colors, gradients)
++}
++
++fn default_layer_fill(layer: &crate::icon_json::Layer, colors: &[ColorAsset], gradients: &[GradientAsset]) -> Option<crate::icon_render::GradientFill> {
++    if let Some(name) = layer_gradient_name(layer, false, colors, gradients) {
++        return resolve_gradient_fill(gradients.iter().find(|g| g.facet_name == name)?, colors);
++    }
++    let v = match &layer.fill {
++        Some(Fill::Structured(v)) => v,
++        _ => layer.fill_specializations.as_ref()?.iter().find(|s| s.get("appearance").and_then(|a| a.as_str()).is_none())?.get("value")?,
++    };
++    let (cs, comps) = parse_color_spec(v.get("solid")?.as_str()?)?;
++    Some(flat_fill(srgb_components(cs, &comps)?))
++}
++
++fn write_icns(composited: &[Vec<u8>], path: &Path) -> Result<()> {
++    let tmpdir = std::env::temp_dir().join(format!("actool_icns_{}_{}", std::process::id(), TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
++    fs::create_dir_all(&tmpdir)?;
++    let res = (|| {
++        let mut imgs = Vec::with_capacity(2);
++        for (&(pt, scale), bgra) in MACOS_ICON_SIZES.iter().zip(composited) {
++            if !matches!((pt, scale), (16, 2) | (128, 2)) { continue; }
++            let px = pt * scale;
++            let un = |c: u8, a: u8| if a == 0 { 0 } else { ((c as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8 };
++            let rgba: Vec<u8> = bgra.chunks_exact(4).flat_map(|p| [un(p[2], p[3]), un(p[1], p[3]), un(p[0], p[3]), p[3]]).collect();
++            let png = tmpdir.join(format!("Composited{px}x{px}.png"));
++            image::RgbaImage::from_raw(px, px, rgba).ok_or_else(|| anyhow::anyhow!("composited icon size mismatch"))?.save(&png)?;
++            imgs.push((png, px, scale));
++        }
++        crate::icns::create_icns(&imgs, path)
++    })();
++    let _ = fs::remove_dir_all(&tmpdir);
++    res
+ }
+ 
+ /// Build per-size CoreGraphics drop-shadow parameters from a resolved
+@@ -1811,8 +1860,8 @@ fn flat_fill(rgb: [f64; 3]) -> crate::icon_render::GradientFill {
+ fn solid_fill_color(parsed: &IconJson) -> Option<[f64; 3]> {
+     let Some(Fill::Structured(v)) = parsed.fill.as_ref() else { return None };
+     let spec = v.get("solid").and_then(|x| x.as_str())?;
+-    let (_cspace, comps) = parse_color_spec(spec)?;
+-    comps_to_rgb(&comps)
++    let (cspace, comps) = parse_color_spec(spec)?;
++    srgb_components(cspace, &comps)
+ }
+ 
+ /// Resolve the (light, dark) background fills the compositor draws under the
+@@ -1906,6 +1955,7 @@ fn fill_is_automatic(fill: Option<&Fill>) -> bool {
+ /// keyed on attr 24 = 1. Walks the raw JSON so it catches every specialization
+ /// array without enumerating each typed field. `tinted` entries are ignored —
+ /// tint mode is a live system recolour, never a stored variant.
++#[allow(dead_code)]
+ fn json_has_dark_appearance(v: &serde_json::Value) -> bool {
+     match v {
+         serde_json::Value::Object(map) => {
+@@ -2297,6 +2347,14 @@ fn process_fill_value(
+             .map(|(i, n)| (i as f32 / last, n))
+             .collect();
+         palette_add_gradient(gradients, facet_prefix, geometry, stops);
++    } else if let Some(spec) = obj.get("automatic-gradient").and_then(|x| x.as_str()) {
++        if let Some((cspace, comps)) = parse_color_spec(spec) {
++            let color = palette_add_color(colors, facet_prefix, cspace, comps, grad_floor);
++            let (geometry, stops) = (parse_orientation(obj), vec![(0.0, color)]);
++            if !gradients.iter().any(|g| g.kind == 0 && g.geometry == geometry && g.stops == stops) {
++                gradients.push(GradientAsset { facet_name: format!("{facet_prefix}_Assets/Gradient-{}", gradients.len() + 1), geometry, stops, kind: 0 });
++            }
++        }
+     } else if let Some(solid) = obj.get("solid").and_then(|x| x.as_str()) {
+         // Solids deduplicate against the whole palette (recipe-scraper's layer
+         // solid collapses onto its base gradient stop).
+@@ -2357,7 +2415,7 @@ fn append_layer_fills(
+         if let Some(specs) = layer.fill_specializations.as_ref() {
+             for sp in specs {
+                 let appearance = sp.get("appearance").and_then(|a| a.as_str());
+-                if let Some(v) = sp.get("value") {
++                if let Some(v) = sp.get("value").filter(|v| v.as_str() != Some("automatic")) {
+                     process_fill_value(v, appearance, facet_prefix, colors, gradients, grad_floor);
+                 }
+             }
+@@ -2391,6 +2449,14 @@ fn fill_assets(
+     }
+     let fill_val = fill?;
+     match fill_val {
++        Fill::Keyword(k) if k == "system-light" => {
++            let (mut colors, mut gradients) = automatic_fill_assets(facet_prefix);
++            gradients[0].facet_name = format!("{facet_prefix}_Assets/system-light");
++            gradients[1].facet_name = format!("{facet_prefix}_Assets/system-dark");
++            let base = colors.len();
++            append_layer_fills(facet_prefix, parsed, &mut colors, &mut gradients, base);
++            Some((colors, gradients))
++        }
+         Fill::Keyword(k) if k == "system-dark" => {
+             let (mut colors, mut gradients) = system_dark_fill_assets(facet_prefix);
+             let base = colors.len();
+diff --git a/src/main.rs b/src/main.rs
+index 1b7c4d4..2e13e13 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -11,8 +11,8 @@ const SHORT_BUNDLE_VERSION: &str = "26.3";
+ #[derive(Parser, Debug)]
+ #[command(name = "actool", about = "Compiles, prints, updates, and verifies asset catalogs.")]
+ struct Cli {
+-    /// Path to .xcassets document
+-    document: Option<PathBuf>,
++    /// Paths to an .xcassets document and/or an IconComposer .icon bundle
++    documents: Vec<PathBuf>,
+ 
+     /// Output format
+     #[arg(long, default_value = "xml1",
+@@ -114,10 +114,17 @@ fn main() -> ExitCode {
+         return ExitCode::SUCCESS;
+     }
+ 
+-    let Some(document) = cli.document.clone() else {
++    let (icons, catalogs): (Vec<PathBuf>, Vec<PathBuf>) =
++        cli.documents.iter().cloned().partition(|p| icon_bundle::is_icon_bundle(p));
++    if icons.len() > 1 || catalogs.len() > 1 {
++        eprintln!("error: at most one asset catalog and one .icon bundle can be compiled together");
++        return ExitCode::from(2);
++    }
++    let Some(document) = catalogs.first().or(icons.first()).cloned() else {
+         eprintln!("error: a document path is required");
+         return ExitCode::from(2);
+     };
++    let icon_document = if catalogs.is_empty() { None } else { icons.first().cloned() };
+ 
+     if cli.print_contents && cli.compile.is_none() {
+         match catalog::AssetCatalog::new(
+@@ -187,7 +194,7 @@ fn main() -> ExitCode {
+             );
+         }
+         if let Some(dep) = cli.export_dependency_info.as_ref() {
+-            if let Err(e) = write_dependency_info(dep, &document, &output_files) {
++            if let Err(e) = write_dependency_info(dep, std::slice::from_ref(&document), &output_files) {
+                 eprintln!("error writing deps: {e}");
+                 return ExitCode::from(1);
+             }
+@@ -229,8 +236,9 @@ fn main() -> ExitCode {
+             }
+         }
+     } else {
+-        match compiler::compile_catalog(
++        match compiler::compile_catalog_with_icon(
+             &document,
++            icon_document.as_deref(),
+             &compile_dir,
+             &cli.platform,
+             &cli.minimum_deployment_target,
+@@ -252,7 +260,7 @@ fn main() -> ExitCode {
+     };
+ 
+     if let Some(dep) = cli.export_dependency_info.as_ref() {
+-        if let Err(e) = write_dependency_info(dep, &document, &output_files) {
++        if let Err(e) = write_dependency_info(dep, &cli.documents, &output_files) {
+             eprintln!("error writing deps: {e}");
+             return ExitCode::from(1);
+         }
+@@ -326,18 +334,19 @@ fn print_compilation_results(format: &str, output_files: &[PathBuf]) {
+ 
+ fn write_dependency_info(
+     path: &Path,
+-    xcassets_path: &Path,
++    inputs: &[PathBuf],
+     output_files: &[PathBuf],
+ ) -> std::io::Result<()> {
+     let mut out: Vec<u8> = Vec::new();
+     out.push(0x00);
+     out.extend_from_slice(format!("actool-{BUNDLE_VERSION}").as_bytes());
+     out.push(0x00);
+-    let abs_input = std::fs::canonicalize(xcassets_path)
+-        .unwrap_or_else(|_| xcassets_path.to_path_buf());
+-    out.push(0x10);
+-    out.extend_from_slice(abs_input.to_string_lossy().as_bytes());
+-    out.push(0x00);
++    for input in inputs {
++        let abs_input = std::fs::canonicalize(input).unwrap_or_else(|_| input.clone());
++        out.push(0x10);
++        out.extend_from_slice(abs_input.to_string_lossy().as_bytes());
++        out.push(0x00);
++    }
+     for f in output_files {
+         out.push(0x40);
+         out.extend_from_slice(f.to_string_lossy().as_bytes());
+diff --git a/src/name_hash.rs b/src/name_hash.rs
+index a33f3d9..135fb85 100644
+--- a/src/name_hash.rs
++++ b/src/name_hash.rs
+@@ -27,6 +27,22 @@ pub fn hash_name(name: &str) -> u16 {
+     if result == 0 { 1 } else { result }
+ }
+ 
++pub fn assign_identifiers<I: IntoIterator<Item = String>>(names: I) -> indexmap::IndexMap<String, u16> {
++    let mut names: Vec<String> = names.into_iter().collect();
++    names.sort();
++    names.dedup();
++    let (mut used, mut ids, mut displaced) = (std::collections::HashSet::new(), indexmap::IndexMap::new(), Vec::new());
++    for name in names {
++        let id = hash_name(&name);
++        if used.insert(id) { ids.insert(name, id); } else { displaced.push((name, id)); }
++    }
++    for (name, mut id) in displaced {
++        while !used.insert(id) { id = id.wrapping_add(1).max(1); }
++        ids.insert(name, id);
++    }
++    ids
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/tests/car_parity.rs b/tests/car_parity.rs
+index 4dce998..e95a9e3 100644
+--- a/tests/car_parity.rs
++++ b/tests/car_parity.rs
+@@ -29,7 +29,9 @@ fn car_helpers_match_python() {
+     let py_packed = read_section(&mut cur);
+     let py_svg = read_section(&mut cur);
+ 
+-    assert_eq!(car::make_carheader(5), py_carheader, "carheader");
++    let carheader = car::make_carheader(5);
++    assert_eq!((&carheader[..4], &carheader[8..20], &carheader[148..]), (&py_carheader[..4], &py_carheader[8..20], &py_carheader[148..]), "carheader");
++    assert_eq!(u32::from_le_bytes(carheader[4..8].try_into().unwrap()), car::COREUI_VERSION, "carheader version");
+     assert_eq!(
+         car::make_extended_metadata("macosx", "11.0"),
+         py_meta,
+diff --git a/tests/icon_bundle_e2e.rs b/tests/icon_bundle_e2e.rs
+index b6705d5..802925d 100644
+--- a/tests/icon_bundle_e2e.rs
++++ b/tests/icon_bundle_e2e.rs
+@@ -331,7 +331,7 @@ fn synthetic_png_automatic_fill_produces_iconcomposer_catalog() {
+ 
+     // CARHEADER must declare CoreUI 975 — lower values cause silent
+     // CUICatalog lookup failures (commit e714876).
+-    assert_eq!(car.coreui_version, 975, "CoreUI version must be 975 for .icon catalogs");
++    assert_eq!(car.coreui_version, actool::car::COREUI_VERSION);
+ 
+     // Required named blocks present.
+     for required in ["CARHEADER", "RENDITIONS", "FACETKEYS", "APPEARANCEKEYS",
+@@ -668,7 +668,7 @@ fn two_overlapping_glass_groups_compile_and_load() {
+     assert!(files.iter().any(|p| p.ends_with("Assets.car")));
+ 
+     let car = parse_car(&out.join("Assets.car"));
+-    assert_eq!(car.coreui_version, 975);
++    assert_eq!(car.coreui_version, actool::car::COREUI_VERSION);
+     let facets: std::collections::HashSet<_> = facet_names(&car).into_iter().collect();
+     for required in ["MultiGlass", "MultiGlass/Front", "MultiGlass/Back"] {
+         assert!(facets.contains(required), "missing group facet: {required}");
+diff --git a/tests/ios_parity.rs b/tests/ios_parity.rs
+index 36e8b2c..435d299 100644
+--- a/tests/ios_parity.rs
++++ b/tests/ios_parity.rs
+@@ -150,7 +150,7 @@ fn ios_imageset_emits_idiom_keyformat_and_header() {
+         .windows(4)
+         .position(|w| w == b"RATC")
+         .expect("RATC block");
+-    assert_eq!(read_u32_le(&car, h + 4), 975, "coreui version");
++    assert_eq!(read_u32_le(&car, h + 4), actool::car::COREUI_VERSION, "coreui version");
+     assert_eq!(read_u32_le(&car, h + 432), 2, "key semantics");
+ 
+     // EXTENDED_METADATA records the device family, not the SDK name.

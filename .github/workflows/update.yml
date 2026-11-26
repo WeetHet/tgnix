@@ -1,0 +1,111 @@
+name: Update Telegram
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-telegram
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      old_rev: ${{ steps.check.outputs.old_rev }}
+      new_rev: ${{ steps.check.outputs.new_rev }}
+      has_update: ${{ steps.check.outputs.has_update }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check upstream master
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          old_rev=$(sed -n 's/.*rev = "\([^"]*\)".*/\1/p' sources.nix)
+          new_rev=$(gh api repos/TelegramMessenger/telegram-macos/commits/master --jq .sha)
+          echo "old_rev=$old_rev" >> "$GITHUB_OUTPUT"
+          echo "new_rev=$new_rev" >> "$GITHUB_OUTPUT"
+          echo "has_update=$([ "$old_rev" != "$new_rev" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  update:
+    needs: check
+    if: needs.check.outputs.has_update == 'true'
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            sandbox = true
+
+      - uses: cachix/cachix-action@3ba601ff5bbb07c7220846facfa2cd81eeee15a1 # v16
+        with:
+          name: ${{ vars.CACHIX_CACHE }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          pushFilter: '-source$'
+
+      - name: Update source
+        env:
+          OLD_REV: ${{ needs.check.outputs.old_rev }}
+          NEW_REV: ${{ needs.check.outputs.new_rev }}
+        run: |
+          sed -i "" "s|$OLD_REV|$NEW_REV|" sources.nix
+          nix shell --inputs-from . nixpkgs#nix-update -c \
+            nix-update -F --version=skip --src-only --override-filename sources.nix default.telegram-swift
+
+      - name: Update version and build metadata
+        id: meta
+        run: |
+          src=$(nix build --no-link --print-out-paths .#default.sources.telegram-macos)
+          version=$(sed -n 's/.*MARKETING_VERSION = \([^;]*\);.*/\1/p' "$src/Telegram.xcodeproj/project.pbxproj" | head -n1)
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$src/Telegram-Mac/Info.plist")
+          sed -i "" \
+            -e "1,/version =/s|version = \"[^\"]*\";|version = \"$version\";|" \
+            -e "s|build = \"[^\"]*\";|build = \"$build\";|" \
+            package.nix
+          printf 'version=%s\nbuild=%s\n' "$version" "$build" >> "$GITHUB_OUTPUT"
+
+      - name: Update Cargo hashes
+        id: cargo
+        continue-on-error: true
+        run: |
+          nix shell --inputs-from . nixpkgs#nix-update -c sh -c '
+            status=0
+            for attr in default.mtproto-engine default.tlottie default.wallet-engine.bindgen default.wallet-engine; do
+              nix-update -F --version=skip --no-src "$attr" || status=1
+            done
+            exit $status
+          '
+
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: nix build --print-build-logs .#default
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          branch: update-telegram
+          delete-branch: true
+          commit-message: "Update Telegram to ${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.build }})"
+          title: "Update Telegram to ${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.build }})"
+          body: |
+            Automated weekly update of Telegram for macOS.
+
+            - **Version:** `${{ steps.meta.outputs.version }}` (build `${{ steps.meta.outputs.build }}`)
+            - **Upstream changes:** https://github.com/TelegramMessenger/telegram-macos/compare/${{ needs.check.outputs.old_rev }}...${{ needs.check.outputs.new_rev }}
+            - **Cargo hash update:** ${{ steps.cargo.outcome }}
+            - **Build:** ${{ steps.build.outcome }} ([workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}))
+
+      - name: Fail job if build failed
+        if: steps.cargo.outcome != 'success' || steps.build.outcome != 'success'
+        run: exit 1
