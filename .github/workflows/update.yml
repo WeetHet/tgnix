@@ -21,7 +21,7 @@ jobs:
       new_rev: ${{ steps.check.outputs.new_rev }}
       has_update: ${{ steps.check.outputs.has_update }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Check upstream master
         id: check
@@ -40,7 +40,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:
