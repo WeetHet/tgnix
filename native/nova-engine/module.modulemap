@@ -1,0 +1,5 @@
+module NovaEngineFFI {
+    header "nova_engine.h"
+    link "nova_embed_ffi"
+    export *
+}

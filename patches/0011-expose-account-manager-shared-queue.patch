@@ -1,0 +1,36 @@
+diff --git a/submodules/telegram-ios/submodules/TelegramCore/Sources/AccountManager/AccountManagerImpl.swift b/submodules/telegram-ios/submodules/TelegramCore/Sources/AccountManager/AccountManagerImpl.swift
+index 52a6edee2..149551544 100644
+--- a/submodules/telegram-ios/submodules/TelegramCore/Sources/AccountManager/AccountManagerImpl.swift
++++ b/submodules/telegram-ios/submodules/TelegramCore/Sources/AccountManager/AccountManagerImpl.swift
+@@ -766,9 +766,12 @@ final class AccountManagerImpl<Types: AccountManagerTypes> {
+     }
+ }
+ 
+-private let sharedQueue = Queue()
++private let accountManagerSharedQueue = Queue()
+ 
+ public final class AccountManager<Types: AccountManagerTypes> {
++    public static var sharedQueue: Queue {
++        return accountManagerSharedQueue
++    }
+     public let basePath: String
+     public let mediaBox: MediaBox
+     private let queue: Queue
+@@ -781,7 +784,7 @@ public final class AccountManager<Types: AccountManagerTypes> {
+     }
+     
+     public init(basePath: String, isTemporary: Bool, isReadOnly: Bool, useCaches: Bool, removeDatabaseOnError: Bool, accessChallenge: AccountManagerAccessChallenge, encryptionParameters: ValueBoxEncryptionParameters? = nil) {
+-        self.queue = sharedQueue
++        self.queue = accountManagerSharedQueue
+         self.basePath = basePath
+         var temporarySessionId: Int64 = 0
+         arc4random_buf(&temporarySessionId, 8)
+@@ -821,7 +824,7 @@ public final class AccountManager<Types: AccountManagerTypes> {
+     }
+     
+     public static func openReadOnly(basePath: String, useCaches: Bool, removeDatabaseOnError: Bool, accessChallenge: AccountManagerAccessChallenge, encryptionParameters: ValueBoxEncryptionParameters? = nil) -> AccountManager<Types>? {
+-        let queue = sharedQueue
++        let queue = accountManagerSharedQueue
+         var temporarySessionId: Int64 = 0
+         arc4random_buf(&temporarySessionId, 8)
+         var impl: AccountManagerImpl<Types>?

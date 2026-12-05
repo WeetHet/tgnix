@@ -12,15 +12,22 @@
   bundleIdentifier,
   telegram-api-generated,
   flat-serialization-generated,
+  lean-sync-core-generated,
   telegram-assets,
   mtproto-engine,
   wallet-engine,
+  nova-engine,
+  litehtml-parser,
+  tinyasr,
+  telegram-speech,
   codesyntax,
   tlottie,
   tg-owt,
   tdlib,
-  abseil-cpp,
-  crc32c,
+  boost,
+  lean4,
+  gmp,
+  libuv,
   ffmpeg,
   openssl,
   libopus,
@@ -32,25 +39,6 @@
   zlib,
   bzip2,
 }:
-let
-  tgOwtAbseilModules = [
-    "absl_algorithm_container"
-    "absl_bind_front"
-    "absl_config"
-    "absl_core_headers"
-    "absl_flat_hash_map"
-    "absl_inlined_vector"
-    "absl_flags"
-    "absl_flags_parse"
-    "absl_flags_usage"
-    "absl_memory"
-    "absl_optional"
-    "absl_strings"
-    "absl_synchronization"
-    "absl_type_traits"
-    "absl_variant"
-  ];
-in
 stdenv.mkDerivation {
   pname = "telegram-macos-swift";
   inherit version;
@@ -75,12 +63,18 @@ stdenv.mkDerivation {
     mozjpeg
     libwebp
     tdlib
+    boost
+    lean4
+    gmp
+    libuv
     (lib.getLib tg-owt)
-    abseil-cpp
-    crc32c
     tlottie
     mtproto-engine
     wallet-engine
+    nova-engine
+    litehtml-parser
+    tinyasr
+    telegram-speech
     codesyntax
     zlib
     bzip2
@@ -94,6 +88,7 @@ stdenv.mkDerivation {
     (replaceVars ./patches/0001-use-nixpkgs-libraries.patch {
       webrtcInclude = "${lib.getDev tg-owt}/include/tg_owt";
       tde2eInclude = "${tdlib.src}/tde2e";
+      lean4Lib = "${lean4}/lib/lean";
     })
     ./patches/0002-disable-sparkle-updater.patch
     ./patches/0003-compile-metal-shaders-at-runtime.patch
@@ -102,15 +97,16 @@ stdenv.mkDerivation {
     (replaceVars ./patches/0006-configurable-identity.patch { inherit bundleIdentifier; })
     ./patches/0007-store-data-in-application-support.patch
     ./patches/0008-read-api-credentials-at-runtime.patch
+    ./patches/0009-remove-dictator.patch
+    ./patches/0010-remove-loom-editor.patch
+    ./patches/0011-expose-account-manager-shared-queue.patch
   ];
 
   postPatch = ''
     ios=submodules/telegram-ios
 
-    patch -p1 -d "$ios" < scripts/telegram-ios-macos.patch
-
     substituteInPlace "$ios/submodules/TelegramCore/Package.swift" \
-      --replace-fail 'swiftSettings: [.unsafeFlags(["-warnings-as-errors"])]' 'swiftSettings: []'
+      --replace-fail '.unsafeFlags(["-warnings-as-errors"]),' ""
 
     rm -r Telegram-Mac/Assets.xcassets
     cp -r ${telegram-assets} Telegram-Mac/Assets.xcassets
@@ -118,15 +114,20 @@ stdenv.mkDerivation {
 
     cp -r ${telegram-api-generated}/. "$ios/submodules/TelegramApi/"
     mkdir -p "$ios/submodules/TelegramCore/FlatSerialization/Sources"
-    cp ${flat-serialization-generated}/*.swift "$ios/submodules/TelegramCore/FlatSerialization/Sources/"
 
-    abseilLibraries=$(
-      for flag in $(pkg-config --libs-only-l ${lib.escapeShellArgs tgOwtAbseilModules}); do
-        printf '"%s", ' "''${flag#-l}"
-      done
-    )
+    cp ${flat-serialization-generated}/*.swift "$ios/submodules/TelegramCore/FlatSerialization/Sources/"
+    rm -rf "$ios/submodules/TelegramCore/SyncCore/SwiftPMGenerated"
+
+    cp -r ${lean-sync-core-generated}/SwiftPMGenerated "$ios/submodules/TelegramCore/SyncCore/SwiftPMGenerated"
+    mkdir -p "$ios/submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated"
+
+    cp ${lean-sync-core-generated}/SyncCoreBindings.swift "$ios/submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated/"
+    rm -rf "$ios/third-party/lean-runtime/lean/include"
+
+    cp -r ${lean4}/include "$ios/third-party/lean-runtime/lean/include"
+    chmod -R u+w "$ios/third-party/lean-runtime/lean/include"
+
     substitute ${./Package.swift.in} Package.swift \
-      --subst-var abseilLibraries \
       --subst-var-by deploymentTarget ${stdenv.hostPlatform.darwinMinVersion}
   '';
 
@@ -142,8 +143,23 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     products="$(swiftpmBinPath)"
-    mkdir -p "$out/bin" "$out/resources"
-    install -m755 "$products/Telegram" "$products/WidgetEngineService" "$out/bin/"
+    mkdir -p "$out/bin" "$out/lib" "$out/resources"
+    install -m755 \
+      "$products/Telegram" \
+      "$products/LottieRenderService" \
+      "$products/LiveCaptionsService" \
+      "$products/LoomCompileService" \
+      "$products/CodeHighlightService" \
+      "$products/DocumentService" \
+      "$products/ImageDecodeService" \
+      "$products/MediaDecodeService" \
+      "$products/WidgetService" \
+      "$products/ModelPreviewService" \
+      "$products/LoomAssetService" \
+      "$products/LoomCMSVerifier" \
+      "$products/AudioDecodeService" \
+      "$out/bin/"
+    install -m755 "$products/libSharedCore.dylib" "$out/lib/"
     find "$products" -maxdepth 1 \( -name '*.bundle' -o -name '*.resources' \) -exec cp -R {} "$out/resources/" \;
     runHook postInstall
   '';

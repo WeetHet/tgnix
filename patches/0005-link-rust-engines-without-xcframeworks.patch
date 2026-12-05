@@ -45,3 +45,102 @@ diff -ruN a/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift b
                  "MTProtoRustEngineMapping",
                  .product(name: "TelegramCore", package: "TelegramCore", condition: nil),
                  .product(name: "MtProtoKit", package: "MtProtoKit", condition: nil),
+diff --git a/packages/OnDeviceSpeech/Package.swift b/packages/OnDeviceSpeech/Package.swift
+index ae248e355..30f954aaf 100644
+--- a/packages/OnDeviceSpeech/Package.swift
++++ b/packages/OnDeviceSpeech/Package.swift
+@@ -9,7 +9,7 @@ let package = Package(
+         .package(name: "SharedCore", path: "../SharedCore"),
+     ],
+     targets: [
+-        .target(name: "SpeechNative", linkerSettings: [.linkedLibrary("z")]),
++        .target(name: "SpeechNative", linkerSettings: [.linkedLibrary("z"), .linkedLibrary("telegram_speech")]),
+         .target(
+             name: "OnDeviceSpeech",
+             dependencies: ["SpeechNative", .product(name: "SharedCore", package: "SharedCore")]
+diff --git a/packages/TinyASR/Package.swift b/packages/TinyASR/Package.swift
+index d218f5ff2..9f9c8d759 100644
+--- a/packages/TinyASR/Package.swift
++++ b/packages/TinyASR/Package.swift
+@@ -1,14 +1,6 @@
+ // swift-tools-version:5.5
+ 
+ import PackageDescription
+-import Foundation
+-
+-let root = URL(fileURLWithPath: #filePath)
+-    .deletingLastPathComponent()
+-    .deletingLastPathComponent()
+-    .deletingLastPathComponent()
+-
+-let library = root.appendingPathComponent("core-xprojects/tinyasr/build").path
+ 
+ let package = Package(
+     name: "TinyASR",
+@@ -22,7 +14,6 @@ let package = Package(
+             path: "Sources/TinyASR",
+             publicHeadersPath: "include",
+             linkerSettings: [
+-                .unsafeFlags(["-L\(library)"]),
+                 .linkedLibrary("tinyasr"),
+             ]),
+     ]
+diff --git a/third-party/twidget/Package.swift b/third-party/twidget/Package.swift
+index 5c1876cce..a37b33c34 100644
+--- a/third-party/twidget/Package.swift
++++ b/third-party/twidget/Package.swift
+@@ -15,7 +15,7 @@ let widgetSandbox: Package.Dependency = widgetSandboxSource.contains("://") || w
+     : .package(name: "WidgetSandbox", path: widgetSandboxSource)
+ let widgetProtocol: Target.Dependency = .product(name: "WidgetSandboxProtocol", package: "WidgetSandbox")
+ let usesHTML5Parser = ProcessInfo.processInfo.environment["TWIDGET_HTML_PARSER"] != "gumbo"
+-let litehtmlDependencies: [Target.Dependency] = usesHTML5Parser ? ["LiteHTMLParser"] : []
++let litehtmlDependencies: [Target.Dependency] = []
+ let litehtmlExclude: [String] = usesHTML5Parser ? ["LICENSE", "src/gumbo"] : ["LICENSE", "src/gumbo/LICENSE"]
+ let litehtmlSources: [String] = usesHTML5Parser ? ["src", "html5/compat"] : ["src"]
+ let optimizesDebug = !#filePath.contains("/checkouts/") && ProcessInfo.processInfo.environment["TWIDGET_DEBUG_UNOPTIMIZED"] == nil
+@@ -68,7 +68,7 @@ let package = Package(
+                 .headerSearchPath("src"),
+                 .headerSearchPath("gumbo-include"),
+             ],
+-            linkerSettings: [.linkedFramework("CoreFoundation")]),
++            linkerSettings: [.linkedFramework("CoreFoundation")] + (usesHTML5Parser ? [.linkedLibrary("lh_html5")] : [])),
+         .target(
+             name: "LiteHTML",
+             dependencies: ["TwidgetAssets", "TwidgetLitehtml"],
+@@ -155,12 +155,6 @@ let package = Package(
+     cxxLanguageStandard: .gnucxx17
+ )
+ 
+-// html5ever (Rust, litehtml/html5) in place of gumbo unless TWIDGET_HTML_PARSER=gumbo; its xcframework
+-// is built by litehtml/html5/build-xcframework.sh, not committed.
+-if usesHTML5Parser {
+-    package.targets.append(.binaryTarget(name: "LiteHTMLParser", path: "litehtml/html5/LiteHTMLParser.xcframework"))
+-}
+-
+ for target in package.targets where target.name == "TwidgetLitehtml" || target.name == "LiteHTML" {
+     target.cSettings = (target.cSettings ?? []) + hardenedCSettings
+     target.cxxSettings = (target.cxxSettings ?? []) + hardenedCxxSettings
+diff --git a/third-party/widget-sandbox/Package.swift b/third-party/widget-sandbox/Package.swift
+index a323500eb..1d8124693 100644
+--- a/third-party/widget-sandbox/Package.swift
++++ b/third-party/widget-sandbox/Package.swift
+@@ -79,7 +79,6 @@ let package = Package(
+         // only. Its xcframework is built, not committed (packages/nova-engine/README.md: Telegram for macOS builds it
+         // from its nova submodule, anyone else with nova-safe's build script); until it is there, SwiftPM names the
+         // missing file.
+-        .binaryTarget(name: "NovaEngineFFI", path: "packages/nova-engine/NovaEngineFFI.xcframework"),
+         .target(
+             name: "WidgetSandbox",
+             dependencies: ["WidgetSandboxProtocol"],
+@@ -95,9 +94,9 @@ let package = Package(
+             name: "WidgetSandboxNova",
+             dependencies: [
+                 "WidgetSandbox", "WidgetSandboxResources",
+-                .target(name: "NovaEngineFFI", condition: .when(platforms: [.macOS])),
+             ],
+-            path: "packages/ios/Sources/WidgetSandboxNova"
++            path: "packages/ios/Sources/WidgetSandboxNova",
++            linkerSettings: [.linkedLibrary("nova_embed_ffi")]
+         ),
+         // The native and the boxed QuickJS engines behind WidgetSandbox's engine interface, with the bundles' bytecode
+         // (packages/core/scripts/build-native-bundles.ts writes it here).

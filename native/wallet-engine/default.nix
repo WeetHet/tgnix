@@ -24,7 +24,7 @@ rustPlatform.buildRustPackage {
 
   src = sources.wallet-engine;
 
-  cargoHash = "sha256-b9LErZRUgVa/bHjmbN3ltW8vUoF9UhCjMAfFPSbpzbY=";
+  cargoHash = "sha256-oIchzPdsfjg0lGm5bcd61iYTOb0JVRiTUZMzCyjUdkc=";
 
   cargoBuildFlags = [
     "--package"

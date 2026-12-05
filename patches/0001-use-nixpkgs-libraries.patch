@@ -1,6 +1,7 @@
-diff -ruN a/packages/TLottie/Package.swift b/packages/TLottie/Package.swift
---- a/packages/TLottie/Package.swift	2026-11-24 23:33:09
-+++ b/packages/TLottie/Package.swift	2026-11-24 23:33:09
+diff --git a/packages/TLottie/Package.swift b/packages/TLottie/Package.swift
+index 43aedf937..df6f49da6 100644
+--- a/packages/TLottie/Package.swift
++++ b/packages/TLottie/Package.swift
 @@ -3,14 +3,6 @@
  import PackageDescription
  import Foundation
@@ -16,7 +17,7 @@ diff -ruN a/packages/TLottie/Package.swift b/packages/TLottie/Package.swift
  let package = Package(
      name: "TLottie",
      platforms: [.macOS(.v10_13)],
-@@ -22,14 +14,7 @@
+@@ -22,14 +14,7 @@ let package = Package(
              name: "TLottie",
              path: "Sources/TLottie",
              publicHeadersPath: "include",
@@ -31,10 +32,11 @@ diff -ruN a/packages/TLottie/Package.swift b/packages/TLottie/Package.swift
                  .linkedLibrary("tlottie"),
                  .linkedFramework("AppKit"),
              ]),
-diff -ruN a/submodules/Mozjpeg/Package.swift b/submodules/Mozjpeg/Package.swift
---- a/submodules/Mozjpeg/Package.swift	2026-11-24 23:33:09
-+++ b/submodules/Mozjpeg/Package.swift	2026-11-24 23:33:09
-@@ -22,8 +22,6 @@
+diff --git a/submodules/Mozjpeg/Package.swift b/submodules/Mozjpeg/Package.swift
+index 88a0d5e96..8e87fba58 100644
+--- a/submodules/Mozjpeg/Package.swift
++++ b/submodules/Mozjpeg/Package.swift
+@@ -22,8 +22,6 @@ let package = Package(
              publicHeadersPath: "Sources",
              cSettings: [
                  .headerSearchPath("Sources"),
@@ -43,10 +45,11 @@ diff -ruN a/submodules/Mozjpeg/Package.swift b/submodules/Mozjpeg/Package.swift
              ]),
      ]
  )///../../submodules/telegram-ios/third-party/mozjpeg/mozjpeg
-diff -ruN a/submodules/libwebp/Package.swift b/submodules/libwebp/Package.swift
---- a/submodules/libwebp/Package.swift	2026-11-24 23:33:09
-+++ b/submodules/libwebp/Package.swift	2026-11-24 23:33:09
-@@ -22,7 +22,6 @@
+diff --git a/submodules/libwebp/Package.swift b/submodules/libwebp/Package.swift
+index 04691445f..3663b40a8 100644
+--- a/submodules/libwebp/Package.swift
++++ b/submodules/libwebp/Package.swift
+@@ -22,7 +22,6 @@ let package = Package(
              publicHeadersPath: "Sources",
              cSettings: [
                  .headerSearchPath("Sources"),
@@ -54,9 +57,10 @@ diff -ruN a/submodules/libwebp/Package.swift b/submodules/libwebp/Package.swift
              ]),
      ]
  )
-diff -ruN a/submodules/libwebp/Sources/WebPImageCoder.m b/submodules/libwebp/Sources/WebPImageCoder.m
---- a/submodules/libwebp/Sources/WebPImageCoder.m	2026-11-24 23:33:09
-+++ b/submodules/libwebp/Sources/WebPImageCoder.m	2026-11-24 23:33:09
+diff --git a/submodules/libwebp/Sources/WebPImageCoder.m b/submodules/libwebp/Sources/WebPImageCoder.m
+index 120d9d9a2..3a0205aa7 100644
+--- a/submodules/libwebp/Sources/WebPImageCoder.m
++++ b/submodules/libwebp/Sources/WebPImageCoder.m
 @@ -16,10 +16,10 @@
  #import <objc/runtime.h>
  #import <pthread.h>
@@ -72,9 +76,10 @@ diff -ruN a/submodules/libwebp/Sources/WebPImageCoder.m b/submodules/libwebp/Sou
  
  
  
-diff -ruN a/submodules/libwebp/Sources/libwebp.m b/submodules/libwebp/Sources/libwebp.m
---- a/submodules/libwebp/Sources/libwebp.m	2026-11-24 23:33:09
-+++ b/submodules/libwebp/Sources/libwebp.m	2026-11-24 23:33:09
+diff --git a/submodules/libwebp/Sources/libwebp.m b/submodules/libwebp/Sources/libwebp.m
+index 90e5fca54..70b01970b 100755
+--- a/submodules/libwebp/Sources/libwebp.m
++++ b/submodules/libwebp/Sources/libwebp.m
 @@ -1,9 +1,9 @@
  #import "libwebp.h"
  #import <AppKit/AppKit.h>
@@ -89,10 +94,11 @@ diff -ruN a/submodules/libwebp/Sources/libwebp.m b/submodules/libwebp/Sources/li
  #import "WebPImageCoder.h"
  NSImage * _Nullable convertFromWebP(NSData *imgData) {
     
-diff -ruN a/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift b/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift
---- a/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift	2026-11-24 23:33:09
-+++ b/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift	2026-11-24 23:33:09
-@@ -27,7 +27,6 @@
+diff --git a/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift b/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift
+index 6d794a292..07fb47eb7 100644
+--- a/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift
++++ b/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift
+@@ -27,7 +27,6 @@ let package = Package(
              publicHeadersPath: "Public",
              cSettings: [
                  .headerSearchPath("Public"),
@@ -100,10 +106,11 @@ diff -ruN a/submodules/telegram-ios/submodules/FFMpegBinding/Package.swift b/sub
              ]),
      ]
  )
-diff -ruN a/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift b/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift
---- a/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift	2026-11-24 23:33:09
-+++ b/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift	2026-11-24 23:33:09
-@@ -14,17 +14,20 @@
+diff --git a/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift b/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift
+index a8c920d7c..bfa997638 100644
+--- a/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift
++++ b/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package.swift
+@@ -14,17 +14,20 @@ let package = Package(
              name: "OpenSSLEncryption",
              targets: ["OpenSSLEncryption"]),
      ],
@@ -127,10 +134,11 @@ diff -ruN a/submodules/telegram-ios/submodules/OpenSSLEncryptionProvider/Package
              ]),
      ]
  )
-diff -ruN a/submodules/telegram-ios/submodules/OpusBinding/Package.swift b/submodules/telegram-ios/submodules/OpusBinding/Package.swift
---- a/submodules/telegram-ios/submodules/OpusBinding/Package.swift	2026-11-24 23:33:09
-+++ b/submodules/telegram-ios/submodules/OpusBinding/Package.swift	2026-11-24 23:33:09
-@@ -28,7 +28,6 @@
+diff --git a/submodules/telegram-ios/submodules/OpusBinding/Package.swift b/submodules/telegram-ios/submodules/OpusBinding/Package.swift
+index 045c0e30c..c51baa65f 100644
+--- a/submodules/telegram-ios/submodules/OpusBinding/Package.swift
++++ b/submodules/telegram-ios/submodules/OpusBinding/Package.swift
+@@ -28,7 +28,6 @@ let package = Package(
              cSettings: [
                  .headerSearchPath("PublicHeaders"),
                  .headerSearchPath("PublicHeaders/OpusBinding"),
@@ -138,10 +146,11 @@ diff -ruN a/submodules/telegram-ios/submodules/OpusBinding/Package.swift b/submo
                  .headerSearchPath("Sources"),
              ]),
      ]
-diff -ruN a/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift b/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift
---- a/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift	2026-11-24 23:33:09
-+++ b/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift	2026-11-24 23:33:09
-@@ -5,7 +5,7 @@
+diff --git a/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift b/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift
+index c155b9383..aa7975a8f 100644
+--- a/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift
++++ b/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift
+@@ -5,7 +5,7 @@ import Foundation
  
  let packageDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
  let iosRoot = packageDirectory.deletingLastPathComponent().deletingLastPathComponent()
@@ -150,10 +159,11 @@ diff -ruN a/submodules/telegram-ios/submodules/WalletBackupCrypto/Package.swift 
  
  let package = Package(
      name: "WalletBackupCrypto",
-diff -ruN a/submodules/telegram-ios/third-party/td/TdBinding/Package.swift b/submodules/telegram-ios/third-party/td/TdBinding/Package.swift
---- a/submodules/telegram-ios/third-party/td/TdBinding/Package.swift	2026-11-24 23:33:09
-+++ b/submodules/telegram-ios/third-party/td/TdBinding/Package.swift	2026-11-24 23:33:09
-@@ -21,7 +21,7 @@
+diff --git a/submodules/telegram-ios/third-party/td/TdBinding/Package.swift b/submodules/telegram-ios/third-party/td/TdBinding/Package.swift
+index 186bb367e..e8aa0e94a 100644
+--- a/submodules/telegram-ios/third-party/td/TdBinding/Package.swift
++++ b/submodules/telegram-ios/third-party/td/TdBinding/Package.swift
+@@ -21,7 +21,7 @@ let package = Package(
              path: ".",
              publicHeadersPath: "Public",
              cxxSettings: [
@@ -162,10 +172,11 @@ diff -ruN a/submodules/telegram-ios/third-party/td/TdBinding/Package.swift b/sub
              ]),
      ],
      cxxLanguageStandard: .cxx20
-diff -ruN a/submodules/tgcalls/Package.swift b/submodules/tgcalls/Package.swift
---- a/submodules/tgcalls/Package.swift	2026-11-24 23:33:09
-+++ b/submodules/tgcalls/Package.swift	2026-11-24 23:33:09
-@@ -1,8 +1,15 @@
+diff --git a/submodules/tgcalls/Package.swift b/submodules/tgcalls/Package.swift
+index 4759f10f7..345797210 100644
+--- a/submodules/tgcalls/Package.swift
++++ b/submodules/tgcalls/Package.swift
+@@ -1,8 +1,21 @@
  // swift-tools-version:5.5
  // The swift-tools-version declares the minimum version of Swift required to build this package.
  
@@ -178,10 +189,16 @@ diff -ruN a/submodules/tgcalls/Package.swift b/submodules/tgcalls/Package.swift
 +    .standardized
 +    .path
 +
++let callsMediaIsolationHeaders = URL(fileURLWithPath: #filePath)
++    .deletingLastPathComponent()
++    .appendingPathComponent("../../packages/CallsMediaIsolation/include")
++    .standardized
++    .path
++
  let package = Package(
      name: "TgVoipWebrtc",
      platforms: [.macOS(.v10_13)],
-@@ -54,19 +61,17 @@
+@@ -78,20 +91,19 @@ let package = Package(
                  .headerSearchPath("tgcalls"),
                  .headerSearchPath("macos/PublicHeaders"),
                  .headerSearchPath("macos/Sources/BroadcastAudio"),
@@ -196,10 +213,12 @@ diff -ruN a/submodules/tgcalls/Package.swift b/submodules/tgcalls/Package.swift
 -                .headerSearchPath("SharedHeaders/webrtc/sdk/objc/components/renderer/opengl"),
 -                .headerSearchPath("SharedHeaders/openssl/include"),
 -                .headerSearchPath("SharedHeaders/libopus/include"),
+-                .headerSearchPath("SharedHeaders/libopus/webrtc"),
 -                .headerSearchPath("SharedHeaders/ffmpeg/include"),
 -                .headerSearchPath("SharedHeaders/rnoise"),
 +                .unsafeFlags([
 +                    "-I@webrtcInclude@",
++                    "-I@webrtcInclude@/third_party/abseil-cpp",
 +                    "-I@webrtcInclude@/sdk/objc",
 +                    "-I@webrtcInclude@/sdk/objc/components/renderer/metal",
 +                    "-I@webrtcInclude@/sdk/objc/components/video_codec",
@@ -208,7 +227,230 @@ diff -ruN a/submodules/tgcalls/Package.swift b/submodules/tgcalls/Package.swift
 +                    "-I@webrtcInclude@/third_party/libyuv/include",
 +                    "-I@webrtcInclude@/sdk/objc/components/renderer/opengl",
 +                    "-I\(rnnoiseHeaders)",
++                    "-I\(callsMediaIsolationHeaders)",
 +                ]),
  
                  
                  .define("WEBRTC_POSIX", to: "1", nil),
+diff --git a/packages/CallsMediaIsolation/Package.swift b/packages/CallsMediaIsolation/Package.swift
+index 63c077cd3..b3c872224 100644
+--- a/packages/CallsMediaIsolation/Package.swift
++++ b/packages/CallsMediaIsolation/Package.swift
+@@ -2,8 +2,12 @@
+ import PackageDescription
+ import Foundation
+ 
+-let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..").standardized.path
+-let headers = ["submodules/tg_owt/deps/libyuv", "submodules/tg_owt/deps/libsrtp", "submodules/tg_owt/src", "submodules/tg_owt/deps/abseil-cpp", "core-xprojects/libopus/build/libopus/include/opus", "core-xprojects/libopus/build/libopus/webrtc"]
++let headers = [
++    "@webrtcInclude@",
++    "@webrtcInclude@/third_party/abseil-cpp",
++    "@webrtcInclude@/third_party/libyuv/include",
++    "@webrtcInclude@/third_party/libsrtp/include",
++]
+ let webrtcDefines: KeyValuePairs<String, String> = [
+     "WEBRTC_POSIX": "1",
+     "WEBRTC_MAC": "1",
+@@ -31,14 +35,14 @@ let webrtcDefines: KeyValuePairs<String, String> = [
+     "BWE_TEST_LOGGING_COMPILE_TIME_ENABLE": "0",
+     "HAVE_NETINET_IN_H": "1"
+ ]
+-let settings: [CXXSetting] = [.unsafeFlags(headers.flatMap { ["-I", root + "/" + $0] })] + webrtcDefines.map { .define($0.key, to: $0.value) }
++let settings: [CXXSetting] = [.headerSearchPath("include"), .unsafeFlags(headers.flatMap { ["-I", $0] })] + webrtcDefines.map { .define($0.key, to: $0.value) }
+ 
+ let package = Package(
+     name: "CallsMediaIsolation",
+     platforms: [.macOS(.v10_13)],
+     products: [.library(name: "CallsRemoteVideoClient", targets: ["CallsRemoteVideoClient"])],
+     targets: [
+-        .target(name: "CallsRemoteVideoClient", path: ".", sources: ["audio/Playout.mm", "audio/Mixer.mm", "audio/Proxy.mm", "audio/XpcTransport.mm", "remote/Proxy.mm", "remote/XpcTransport.mm", "src/CallsMediaTransport.mm"], publicHeadersPath: "include", cxxSettings: settings, linkerSettings: [.linkedFramework("IOSurface"), .linkedFramework("CoreVideo"), .linkedFramework("Foundation")])
++        .target(name: "CallsRemoteVideoClient", path: ".", sources: ["audio/Playout.mm", "audio/Mixer.mm", "audio/Proxy.mm", "audio/XpcTransport.mm", "remote/Proxy.mm", "remote/XpcTransport.mm", "src/CallsMediaTransport.mm"], publicHeadersPath: "no-public-headers", cxxSettings: settings, linkerSettings: [.linkedFramework("IOSurface"), .linkedFramework("CoreVideo"), .linkedFramework("Foundation")])
+     ],
+     cxxLanguageStandard: .cxx20
+ )
+diff --git a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m
+index b7011bf7b..7d9ddafdf 100644
+--- a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m
++++ b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m
+@@ -1,7 +1,7 @@
+ #import "ImageDecodeNative.h"
+ #import "ImageDecodeWebPBudget.h"
+-#import "decode.h"
+-#import "demux.h"
++#import <webp/decode.h>
++#import <webp/demux.h>
+ 
+ @implementation ImageDecodeWebP {
+     NSData *_data;
+diff --git a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c
+index a276af48f..bc3523da2 100644
+--- a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c
++++ b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c
+@@ -1,5 +1,5 @@
+ #include "ImageDecodeWebPBudget.h"
+-#include "encode.h"
++#include <webp/encode.h>
+ #include <pthread.h>
+ #include <stdatomic.h>
+ #include <stdint.h>
+diff --git a/packages/SharedCore/Sources/SharedCoreExports/SharedCoreExports.c b/packages/SharedCore/Sources/SharedCoreExports/SharedCoreExports.c
+index 99c3aa4e4..10c2fcd05 100644
+--- a/packages/SharedCore/Sources/SharedCoreExports/SharedCoreExports.c
++++ b/packages/SharedCore/Sources/SharedCoreExports/SharedCoreExports.c
+@@ -38,8 +38,8 @@ extern void BN_set_word(void);
+ extern void BN_sub_word(void);
+ extern void BN_to_ASN1_INTEGER(void);
+ extern void CRYPTO_ctr128_encrypt(void);
+-extern void FIPS_mode(void);
+-extern void FIPS_mode_set(void);
++extern void EVP_default_properties_is_fips_enabled(void);
++extern void EVP_default_properties_enable_fips(void);
+ extern void MD5(void);
+ extern void d2i_X509(void);
+ extern void DTLS_method(void);
+@@ -79,7 +79,7 @@ extern void EVP_EncryptUpdate(void);
+ extern void EVP_MD_CTX_free(void);
+ extern void EVP_MD_CTX_new(void);
+ extern void EVP_MD_CTX_reset(void);
+-extern void EVP_MD_size(void);
++extern void EVP_MD_get_size(void);
+ extern void EVP_md5(void);
+ extern void EVP_PKEY_assign(void);
+ extern void EVP_PKEY_CTX_free(void);
+@@ -154,7 +154,7 @@ extern void SSL_get_current_cipher(void);
+ extern void SSL_get_error(void);
+ extern void SSL_get_ex_data(void);
+ extern void SSL_get_ex_data_X509_STORE_CTX_idx(void);
+-extern void SSL_get_peer_certificate(void);
++extern void SSL_get1_peer_certificate(void);
+ extern void SSL_get_selected_srtp_profile(void);
+ extern void SSL_get_verify_result(void);
+ extern void SSL_new(void);
+@@ -237,8 +237,8 @@ __attribute__((used)) static void (*const sharedcore_openssl[])(void) = {
+     BN_sub_word,
+     BN_to_ASN1_INTEGER,
+     CRYPTO_ctr128_encrypt,
+-    FIPS_mode,
+-    FIPS_mode_set,
++    EVP_default_properties_is_fips_enabled,
++    EVP_default_properties_enable_fips,
+     MD5,
+     d2i_X509,
+     DTLS_method,
+@@ -278,7 +278,7 @@ __attribute__((used)) static void (*const sharedcore_openssl[])(void) = {
+     EVP_MD_CTX_free,
+     EVP_MD_CTX_new,
+     EVP_MD_CTX_reset,
+-    EVP_MD_size,
++    EVP_MD_get_size,
+     EVP_md5,
+     EVP_PKEY_assign,
+     EVP_PKEY_CTX_free,
+@@ -353,7 +353,7 @@ __attribute__((used)) static void (*const sharedcore_openssl[])(void) = {
+     SSL_get_error,
+     SSL_get_ex_data,
+     SSL_get_ex_data_X509_STORE_CTX_idx,
+-    SSL_get_peer_certificate,
++    SSL_get1_peer_certificate,
+     SSL_get_selected_srtp_profile,
+     SSL_get_verify_result,
+     SSL_new,
+diff --git a/submodules/telegram-ios/third-party/lean-runtime/Package.swift b/submodules/telegram-ios/third-party/lean-runtime/Package.swift
+index cd3aae4a3..b82210747 100644
+--- a/submodules/telegram-ios/third-party/lean-runtime/Package.swift
++++ b/submodules/telegram-ios/third-party/lean-runtime/Package.swift
+@@ -1,7 +1,4 @@
+ // swift-tools-version:5.5
+-// The Lean runtime for SwiftPM consumers of TelegramCore (Telegram-Mac): the same sources and settings as BUILD
+-// (VENDOR.md). LeanSyncCore (submodules/TelegramCore/SyncCore/Package.swift) depends on it.
+-
+ import PackageDescription
+ 
+ let package = Package(
+@@ -11,50 +8,18 @@ let package = Package(
+         .library(name: "LeanRuntime", targets: ["LeanRuntime"]),
+     ],
+     targets: [
+-        .target(
+-            name: "LeanUV",
+-            path: "libuv",
+-            sources: ["src"],
+-            publicHeadersPath: "include",
+-            cSettings: [
+-                .headerSearchPath("src"),
+-                .define("_DARWIN_UNLIMITED_SELECT", to: "1"),
+-                .define("_DARWIN_USE_64_BIT_INODE", to: "1"),
+-                .define("_FILE_OFFSET_BITS", to: "64"),
+-                .define("_LARGEFILE_SOURCE"),
+-                .unsafeFlags(["-O3", "-DNDEBUG", "-std=gnu90", "-fvisibility=hidden", "-fno-strict-aliasing", "-w"]),
+-            ]
+-        ),
+-        .target(
+-            name: "LeanMimalloc",
+-            path: "mimalloc",
+-            sources: ["lean_static.cpp"],
+-            publicHeadersPath: "include",
+-            cxxSettings: [
+-                .define("MI_SHARED_LIB"),
+-                .define("MI_SHARED_LIB_EXPORT"),
+-                .define("MI_WIN_NOREDIRECT"),
+-                .define("MI_SECURE", to: "0"),
+-                .unsafeFlags(["-O3", "-DNDEBUG", "-w"]),
+-            ]
+-        ),
+         .target(
+             name: "LeanRuntime",
+-            dependencies: ["LeanUV", "LeanMimalloc"],
+             path: "lean",
+-            exclude: ["runtime/CMakeLists.txt"],
+-            sources: ["runtime"],
++            sources: ["shim.c"],
+             publicHeadersPath: "include",
+-            cxxSettings: [
+-                .headerSearchPath("."),
+-                .define("LEAN_EXPORTING"),
+-                // Without it, start-up never returns from uv_run (VENDOR.md).
+-                .define("LEAN_MULTI_THREAD"),
+-                .define("__CLANG__"),
+-                .unsafeFlags(["-O3", "-DNDEBUG", "-fvisibility=hidden", "-fvisibility-inlines-hidden", "-ffp-contract=off", "-w"]),
+-            ],
+-            linkerSettings: [.linkedLibrary("c++")]
++            linkerSettings: [
++                .unsafeFlags(["-L@lean4Lib@"]),
++                .linkedLibrary("leanrt"),
++                .linkedLibrary("gmp"),
++                .linkedLibrary("uv"),
++                .linkedLibrary("c++"),
++            ]
+         ),
+-    ],
+-    cxxLanguageStandard: .cxx20
++    ]
+ )
+diff --git a/third-party/twidget/Package.swift b/third-party/twidget/Package.swift
+index a37b33c34..138a86d02 100644
+--- a/third-party/twidget/Package.swift
++++ b/third-party/twidget/Package.swift
+@@ -3,8 +3,8 @@
+ import Foundation
+ import PackageDescription
+ 
+-let hardenedCFlags: [String] = ["-ftrivial-auto-var-init=zero", "-fstack-protector-strong", "-ftyped-memory-operations"]
+-let hardenedCxxFlags: [String] = hardenedCFlags + ["-ftyped-cxx-new-delete", "-ftyped-cxx-delete"]
++let hardenedCFlags: [String] = ["-ftrivial-auto-var-init=zero", "-fstack-protector-strong"]
++let hardenedCxxFlags: [String] = hardenedCFlags
+ let hardenedCSettings: [CSetting] = [.unsafeFlags(hardenedCFlags)]
+ let hardenedCxxSettings: [CXXSetting] = [.define("_LIBCPP_HARDENING_MODE", to: "_LIBCPP_HARDENING_MODE_FAST"), .unsafeFlags(hardenedCxxFlags)]
+ 
+diff --git a/packages/CallsMediaIsolation/no-public-headers/.keep b/packages/CallsMediaIsolation/no-public-headers/.keep
+new file mode 100644
+--- /dev/null
++++ b/packages/CallsMediaIsolation/no-public-headers/.keep
+@@ -0,0 +1,1 @@
++# keep
+diff --git a/submodules/telegram-ios/third-party/lean-runtime/lean/shim.c b/submodules/telegram-ios/third-party/lean-runtime/lean/shim.c
+new file mode 100644
+--- /dev/null
++++ b/submodules/telegram-ios/third-party/lean-runtime/lean/shim.c
+@@ -0,0 +1,1 @@
++/* empty shim for SwiftPM C target */

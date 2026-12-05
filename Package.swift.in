@@ -14,7 +14,20 @@ struct AppTarget {
     let unsafeLinkerFlags: [String]
 }
 
-let abseilLibraries: [String] = [@abseilLibraries@]
+let xpcTargetNames = [
+    "LottieRenderService",
+    "LiveCaptionsService",
+    "LoomCompileService",
+    "CodeHighlightService",
+    "DocumentService",
+    "ImageDecodeService",
+    "MediaDecodeService",
+    "WidgetService",
+    "ModelPreviewService",
+    "LoomAssetService",
+    "LoomCMSVerifier",
+    "AudioDecodeService",
+]
 
 let appTargets = [
     AppTarget(
@@ -22,18 +35,23 @@ let appTargets = [
         path: "Telegram-Mac",
         defines: ["PRODUCTION", "NO_SPARKLE"],
         unsafeSwiftFlags: ["-enforce-exclusivity=unchecked"],
-        extraLibraries: ["crc32c", "swscale"] + abseilLibraries,
-        unsafeLinkerFlags: ["-Xlinker", "-ObjC", "-Xlinker", "-dead_strip_dylibs"]
+        extraLibraries: [],
+        unsafeLinkerFlags: [
+            "-Xlinker", "-ObjC",
+            "-Xlinker", "-dead_strip_dylibs",
+            "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks",
+        ]
     ),
+] + xpcTargetNames.map {
     AppTarget(
-        name: "WidgetEngineService",
-        path: "Telegram-Mac/WidgetEngineService",
+        name: $0,
+        path: "Telegram-Mac/\($0)",
         defines: [],
         unsafeSwiftFlags: [],
         extraLibraries: [],
         unsafeLinkerFlags: ["-Xlinker", "-ObjC"]
-    ),
-]
+    )
+}
 
 let libraryRenames = ["mac_framework_objc_static": "tg_owt"]
 

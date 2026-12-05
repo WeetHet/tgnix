@@ -7,7 +7,9 @@
       "type": "directory",
       "contents": [
         { "name": "zlib.h", "type": "file", "external-contents": "@zlibDev@/include/zlib.h" },
-        { "name": "zconf.h", "type": "file", "external-contents": "@zlibDev@/include/zconf.h" }
+        { "name": "zconf.h", "type": "file", "external-contents": "@zlibDev@/include/zconf.h" },
+        { "name": "sqlite3.h", "type": "file", "external-contents": "@sqliteDev@/include/sqlite3.h" },
+        { "name": "sqlite3ext.h", "type": "file", "external-contents": "@sqliteDev@/include/sqlite3ext.h" }
       ]
     },
     {
@@ -15,7 +17,9 @@
       "type": "directory",
       "contents": [
         { "name": "zlib.h", "type": "file", "external-contents": "@zlibDev@/include/zlib.h" },
-        { "name": "zconf.h", "type": "file", "external-contents": "@zlibDev@/include/zconf.h" }
+        { "name": "zconf.h", "type": "file", "external-contents": "@zlibDev@/include/zconf.h" },
+        { "name": "sqlite3.h", "type": "file", "external-contents": "@sqliteDev@/include/sqlite3.h" },
+        { "name": "sqlite3ext.h", "type": "file", "external-contents": "@sqliteDev@/include/sqlite3ext.h" }
       ]
     }
   ]

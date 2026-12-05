@@ -1,0 +1,35 @@
+diff --git a/Telegram-Mac/app/main.swift b/Telegram-Mac/app/main.swift
+index 050d70143..fcc866eae 100644
+--- a/Telegram-Mac/app/main.swift
++++ b/Telegram-Mac/app/main.swift
+@@ -109,7 +109,6 @@ installPeerInfoUIHooks()
+ installAIAssistantHooks()
+ installLoomEngines()
+ installLoomStoreHooks()
+-LoomEditorTools.install()
+ #if DEBUG || LOOM_BENCH
+ LaunchTimeline.mark("main.hooksInstalled")
+ #endif
+diff --git a/packages/SettingsUI/Sources/SettingsUI/DeveloperLoomLibrary.swift b/packages/SettingsUI/Sources/SettingsUI/DeveloperLoomLibrary.swift
+index ac30fda95..0eecf6f14 100644
+--- a/packages/SettingsUI/Sources/SettingsUI/DeveloperLoomLibrary.swift
++++ b/packages/SettingsUI/Sources/SettingsUI/DeveloperLoomLibrary.swift
+@@ -104,8 +104,8 @@ enum DeveloperLoomLibrary {
+                     "accessibilityTree": .bool(FastSettings.accessibilityTreeEnabled),
+                     "newsFeed": .bool(newsFeedApiIsAvailable),
+                     "debug": .bool(developerIsDebugBuild),
+-                    "loomTools": .bool(DeveloperLoomTools.showsDeveloper),
+-                    "loomDeveloper": .bool(DeveloperLoomTools.showsDeveloper),
++                    "loomTools": .bool(false),
++                    "loomDeveloper": .bool(false),
+                     "loomMockups": .bool(DeveloperLoomTools.openMockups != nil),
+                     "loomOverrides": .bool(DeveloperLoomTools.resetOverrides != nil),
+                     "loomPermissions": .bool(DeveloperLoomTools.resetPermissions != nil),
+@@ -242,7 +242,6 @@ enum DeveloperLoomLibrary {
+             DeveloperLoomTools.openMockups?()
+         }
+         libraries.implementAction("developer.loomDeveloper") { _, _ in
+-            LoomDeveloperWindow.open(context: context)
+         }
+ 
+         libraries.implementAction("developer.resetLoomOverrides") { _, _ in

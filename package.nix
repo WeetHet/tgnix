@@ -15,8 +15,8 @@ let
       inherit (self) callPackage;
     in
     {
-      version = "13.2.0";
-      build = "283467";
+      version = "13.4.0";
+      build = "283641";
       inherit bundleIdentifier;
 
       sources = callPackage ./sources.nix { };
@@ -53,15 +53,20 @@ let
         };
       });
 
-      tg-owt = telegram-desktop.tg_owt;
+      tg-owt = callPackage ./native/tg-owt { };
       mtproto-engine = callPackage ./native/mtproto-engine { };
       wallet-engine = callPackage ./native/wallet-engine { };
+      nova-engine = callPackage ./native/nova-engine { };
+      litehtml-parser = callPackage ./native/litehtml-parser { };
+      tinyasr = callPackage ./native/tinyasr { };
+      telegram-speech = callPackage ./native/telegram-speech { };
       tlottie = callPackage ./native/tlottie { };
       codesyntax = callPackage ./native/codesyntax { };
 
       swifttl = callPackage ./codegen/swifttl.nix { };
       telegram-api-generated = callPackage ./codegen/telegram-api.nix { };
       flat-serialization-generated = callPackage ./codegen/flat-serialization.nix { };
+      lean-sync-core-generated = callPackage ./codegen/lean-sync-core.nix { };
 
       telegram-assets = callPackage ./assets.nix { };
       telegram-swift = callPackage ./swift.nix { };
@@ -81,11 +86,16 @@ scope.telegram.overrideAttrs (old: {
       tg-owt
       mtproto-engine
       wallet-engine
+      nova-engine
+      litehtml-parser
+      tinyasr
+      telegram-speech
       tlottie
       codesyntax
       swifttl
       telegram-api-generated
       flat-serialization-generated
+      lean-sync-core-generated
       telegram-assets
       telegram-swift
       ;

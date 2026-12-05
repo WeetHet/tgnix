@@ -8,6 +8,7 @@ sdkZlibOverlayHook() {
     appendToVar swiftpmFlags -Xswiftc -Xcc -Xswiftc -ivfsoverlay -Xswiftc -Xcc -Xswiftc "$overlay"
     appendToVar swiftpmFlags -Xcc -ivfsoverlay -Xcc "$overlay"
     appendToVar swiftpmFlags -Xlinker -L@zlibLib@/lib
+    appendToVar swiftpmFlags -Xlinker -L@sqliteLib@/lib
 }
 
 preBuildHooks+=(sdkZlibOverlayHook)

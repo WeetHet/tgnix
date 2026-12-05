@@ -100,7 +100,7 @@ index e970a9c..637abd7 100644
      t3fd.write_u32::<LittleEndian>(layers.len() as u32).unwrap();
      for layer in layers {
 +        if let Some(s) = layer.group_style {
-+            for w in [s.specular as u32, s.shadow_style, s.shadow_opacity.to_bits(), 0, 0.5f32.to_bits()] {
++            for w in [0, s.specular as u32, 0, s.shadow_style, s.shadow_opacity.to_bits()] {
 +                t3fd.write_u32::<LittleEndian>(w).unwrap();
 +            }
 +            continue;

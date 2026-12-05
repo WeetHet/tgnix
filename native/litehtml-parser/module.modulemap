@@ -1,0 +1,5 @@
+module LiteHTMLParser {
+    header "lh_html5.h"
+    link "lh_html5"
+    export *
+}
