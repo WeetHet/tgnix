@@ -1,0 +1,11 @@
+diff --git a/packages/ChatUI/Sources/ChatUI/Loom/chat.history.drawn.interaction.loom b/packages/ChatUI/Sources/ChatUI/Loom/chat.history.drawn.interaction.loom
+--- a/packages/ChatUI/Sources/ChatUI/Loom/chat.history.drawn.interaction.loom
++++ b/packages/ChatUI/Sources/ChatUI/Loom/chat.history.drawn.interaction.loom
+@@ -4,6 +4,6 @@ component DrawnSelection(x) {
+             .transition("fade|fade").animation(duration: 0.2, curve: "easeOut")
+     }
+     if x.sp {
+-        Rect().background(x.sc).frame(width: x.sw, height: x.sh).mask(path: x.sp).animation(duration: 0)
++        Rect().background(x.sc).frame(width: x.sw, height: x.sh).mask(path: x.sp).transition("none").animation(duration: 0)
+     }
+ }

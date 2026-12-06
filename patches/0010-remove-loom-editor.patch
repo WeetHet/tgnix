@@ -2,8 +2,8 @@ diff --git a/Telegram-Mac/app/main.swift b/Telegram-Mac/app/main.swift
 index 050d70143..fcc866eae 100644
 --- a/Telegram-Mac/app/main.swift
 +++ b/Telegram-Mac/app/main.swift
-@@ -109,7 +109,6 @@ installPeerInfoUIHooks()
- installAIAssistantHooks()
+@@ -107,7 +107,6 @@ installAudioPlayerUIHooks()
+ installPeerInfoUIHooks()
  installLoomEngines()
  installLoomStoreHooks()
 -LoomEditorTools.install()

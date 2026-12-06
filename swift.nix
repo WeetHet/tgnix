@@ -100,6 +100,7 @@ stdenv.mkDerivation {
     ./patches/0009-remove-dictator.patch
     ./patches/0010-remove-loom-editor.patch
     ./patches/0011-expose-account-manager-shared-queue.patch
+    ./patches/0012-instant-text-selection.patch
   ];
 
   postPatch = ''

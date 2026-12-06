@@ -10,12 +10,12 @@ index f12351a49..27b3a169a 100644
                              contextValue.context.isCurrent = false
                              contextValue.rootView.removeFromSuperview()
                          }
-@@ -1544,7 +1543,6 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
+@@ -1544,7 +1543,5 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
                                                  
                          if let context = context {
                              context.context.isCurrent = true
 -                            LocalAgentActionService.shared.start(context: context.context)
-                             activateAIAssistant(context: context.context)
+-                            activateAIAssistant(context: context.context)
                              context.applyNewTheme()
                              self.window.contentView?.addSubview(context.rootView, positioned: .below, relativeTo: self.window.contentView?.subviews.first)
 diff --git a/Telegram-Mac/app/main.swift b/Telegram-Mac/app/main.swift
@@ -30,9 +30,9 @@ index 66e91f847..050d70143 100644
  installPasscodeUIHooks()
  installFilePanelsHooks()
  installTelegramLinksHooks()
-@@ -109,7 +108,6 @@ installAudioPlayerUIHooks()
+@@ -109,7 +108,5 @@ installAudioPlayerUIHooks()
  installPeerInfoUIHooks()
- installAIAssistantHooks()
+-installAIAssistantHooks()
  installLoomEngines()
 -installLoomAgentScreens()
  installLoomStoreHooks()
