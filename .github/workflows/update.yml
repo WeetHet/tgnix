@@ -28,7 +28,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          old_rev=$(sed -n 's/.*rev = "\([^"]*\)".*/\1/p' sources.nix)
+          old_rev=$(sed -n 's/.*rev = "\([^"]*\)".*/\1/p' sources.nix | head -n1)
           new_rev=$(gh api repos/TelegramMessenger/telegram-macos/commits/master --jq .sha)
           echo "old_rev=$old_rev" >> "$GITHUB_OUTPUT"
           echo "new_rev=$new_rev" >> "$GITHUB_OUTPUT"
@@ -80,7 +80,7 @@ jobs:
         run: |
           nix shell --inputs-from . nixpkgs#nix-update -c sh -c '
             status=0
-            for attr in default.mtproto-engine default.tlottie default.wallet-engine.bindgen default.wallet-engine; do
+            for attr in default.mtproto-engine default.tlottie default.wallet-engine.bindgen default.wallet-engine default.nova-engine; do
               nix-update -F --version=skip --no-src "$attr" || status=1
             done
             exit $status
