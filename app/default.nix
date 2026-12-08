@@ -106,6 +106,9 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     assemble-app "$assembleConfigPath"
     install -Dm755 "${telegram-swift}/lib/libSharedCore.dylib" "${app}/Contents/Frameworks/libSharedCore.dylib"
+    install -Dm644 "${sources.libprisma}/libprisma/grammars.dat" \
+      "${app}/Contents/XPCServices/CodeHighlightService.xpc/Contents/Resources/grammars.dat"
+
     mkdir -p "$out/bin"
     ln -s "${app}/Contents/MacOS/Telegram" "$out/bin/telegram"
     runHook postInstall
