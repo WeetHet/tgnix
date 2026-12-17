@@ -6,7 +6,7 @@
 }:
 rustPlatform.buildRustPackage {
   pname = "telegram-mtproto-engine";
-  version = "0-unstable-2026-11-18";
+  version = "0-unstable-2026-12-04";
 
   src = sources.mtproto-engine;
 

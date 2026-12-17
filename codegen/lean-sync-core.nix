@@ -27,7 +27,7 @@ stdenvNoCC.mkDerivation {
     chmod -R u+w "$work/repo"
 
     substituteInPlace "$work/repo/submodules/TelegramCore/SyncCore/generate-swiftpm.sh" \
-      --replace-fail '*"version 4.34.1,"*"commit 5045d00"*)' '*)' \
+      --replace-fail '*"version 4.36.0,"*"commit 611c117"*)' '*)' \
       --replace-fail '$(sysctl -n hw.ncpu)' "$NIX_BUILD_CORES"
 
     LEAN_TOOLCHAIN="${lean4}" bash "$work/repo/submodules/TelegramCore/SyncCore/generate-swiftpm.sh"

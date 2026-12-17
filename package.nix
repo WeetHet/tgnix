@@ -15,8 +15,8 @@ let
       inherit (self) callPackage;
     in
     {
-      version = "13.4.0";
-      build = "283641";
+      version = "13.5.0";
+      build = "283726";
       inherit bundleIdentifier;
 
       sources = callPackage ./sources.nix { };

@@ -1,26 +1,26 @@
 diff --git a/Telegram-Mac/app/AppDelegate.swift b/Telegram-Mac/app/AppDelegate.swift
-index 15e7c05f5..f12351a49 100644
+index 805c6c9b1..824fb8bb4 100644
 --- a/Telegram-Mac/app/AppDelegate.swift
 +++ b/Telegram-Mac/app/AppDelegate.swift
-@@ -1600,7 +1600,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
+@@ -1515,7 +1515,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
                                  self.executeUrlAfterLogin = nil
                                  execute(inapp: inApp(for: executeUrlAfterLogin.nsstring, context: context.context))
                              }
 -                            #if !APP_STORE
 +                            #if !APP_STORE && !NO_SPARKLE
-                             networkDisposable.set((context.context.account.postbox.preferencesView(keys: [PreferencesKeys.networkSettings]) |> delay(5.0, queue: Queue.mainQueue()) |> deliverOnMainQueue).start(next: { settings in
-                                 let settings = settings.values[PreferencesKeys.networkSettings]?.get(NetworkSettings.self)
-                                 
-@@ -1674,7 +1674,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
+                             let netPrefs: Signal<PreferencesView, NoError> = context.context.account.postbox.preferencesView(keys: [PreferencesKeys.networkSettings])
+                             let delayedNetPrefs: Signal<PreferencesView, NoError> = netPrefs |> delay(5.0, queue: Queue.mainQueue())
+                             let mainNetPrefs: Signal<PreferencesView, NoError> = delayedNetPrefs |> deliverOnMainQueue
+@@ -1592,7 +1592,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
                                      showModal(with: context.modal, for: window, animated: presentAuthAnimated)
                                      self.revealLaunchWindow()
                                      
 -                                    #if !APP_STORE
 +                                    #if !APP_STORE && !NO_SPARKLE
-                                     networkDisposable.set((context.account.postbox.preferencesView(keys: [PreferencesKeys.networkSettings]) |> delay(5.0, queue: Queue.mainQueue()) |> deliverOnMainQueue).start(next: { settings in
-                                         let settings = settings.values[PreferencesKeys.networkSettings]?.get(NetworkSettings.self)
-                                         
-@@ -1783,7 +1783,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
+                                     let netPrefs: Signal<PreferencesView, NoError> = context.account.postbox.preferencesView(keys: [PreferencesKeys.networkSettings])
+                                     let delayedNetPrefs: Signal<PreferencesView, NoError> = netPrefs |> delay(5.0, queue: Queue.mainQueue())
+                                     let mainNetPrefs: Signal<PreferencesView, NoError> = delayedNetPrefs |> deliverOnMainQueue
+@@ -1820,7 +1820,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
  
  
      @IBAction func checkForUpdates(_ sender: Any) {
@@ -29,7 +29,7 @@ index 15e7c05f5..f12351a49 100644
              if let controller = AppUpdateViewController(modal: true) as? ModalViewController {
                  showModal(with: controller, for: window)
              }
-@@ -1800,7 +1800,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
+@@ -1837,7 +1837,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
      }
      
      override func awakeFromNib() {
@@ -38,7 +38,7 @@ index 15e7c05f5..f12351a49 100644
          if let menu = NSApp.mainMenu?.item(at: 0)?.submenu, let sparkleItem = menu.item(withTag: 1000) {
              menu.removeItem(sparkleItem)
          }
-@@ -1822,7 +1822,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
+@@ -1859,7 +1859,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
      
      
      @objc func checkUpdates() {
@@ -47,7 +47,7 @@ index 15e7c05f5..f12351a49 100644
          if let controller = AppUpdateViewController(modal: true) as? ModalViewController {
              showModal(with: controller, for: window)
          }
-@@ -1890,7 +1890,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
+@@ -1927,7 +1927,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
      private func crashRecoveryUpdate() -> CrashRecoveryUpdate {
          #if APP_STORE
          return .appStore
@@ -56,7 +56,7 @@ index 15e7c05f5..f12351a49 100644
          return .website
          #else
          return .updater(crashRecoveryUpdater())
-@@ -2190,7 +2190,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
+@@ -2227,7 +2227,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSUserNotificationCenterD
              (navigation.controller as? ChatController)?.chatInteraction.saveState(sync: true)
          }
          
@@ -66,10 +66,10 @@ index 15e7c05f5..f12351a49 100644
              return .terminateLater
          }
 diff --git a/Telegram-Mac/app/MainViewController.swift b/Telegram-Mac/app/MainViewController.swift
-index 21e1a293d..c09ebdd50 100644
+index eef978ab9..a057e3e10 100644
 --- a/Telegram-Mac/app/MainViewController.swift
 +++ b/Telegram-Mac/app/MainViewController.swift
-@@ -24,7 +24,7 @@ import TelegramUtils
+@@ -25,7 +25,7 @@ import TelegramUtils
  
  typealias AccountViewController = SettingsUI.AccountViewController<AccountContext>
  
@@ -78,7 +78,7 @@ index 21e1a293d..c09ebdd50 100644
  import Sparkle
  #endif
  
-@@ -269,7 +269,7 @@ class MainViewController: TelegramGenericViewController<MainController_View> {
+@@ -277,7 +277,7 @@ class MainViewController: TelegramGenericViewController<MainController_View> {
          if !context.isSupport {
              #if APP_STORE
              updateChrome = makeMainUpdate(context: context, update: makeStoreMainUpdateContext())
@@ -118,46 +118,71 @@ index 75c76abca..7086a86bb 100644
          #endif
      })
      AuthUIHooks.install(hooks)
+diff --git a/Telegram-Mac/packages-integration/hooks/LocalAgentHooksInstall.swift b/Telegram-Mac/packages-integration/hooks/LocalAgentHooksInstall.swift
+index 8a05cd40d..81148ee92 100644
+--- a/Telegram-Mac/packages-integration/hooks/LocalAgentHooksInstall.swift
++++ b/Telegram-Mac/packages-integration/hooks/LocalAgentHooksInstall.swift
+@@ -270,6 +270,7 @@ func installLocalAgentHooks() {
+             return .unavailable
+         }
+     }
++    #if SPARKLE
+     hooks.updateStatus = {
+         let stateSignal: Signal<AppUpdateState, NoError> = appUpdateStateSignal |> take(1)
+         return stateSignal |> map { state -> [String: Any] in
+@@ -295,6 +296,7 @@ func installLocalAgentHooks() {
+         }
+     }
+     #endif
++    #endif
+     AppActions.register(.localAgentAppAppearance) { context, _ in
+         let accountManager = context.sharedContext.accountManager
+         let nightSignal: Signal<AutoNightThemePreferences, NoError> = autoNightSettings(accountManager: accountManager) |> take(1)
+diff --git a/Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift b/Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift
+index b0d841a6c..5ade9b92f 100644
+--- a/Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift
++++ b/Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift
+@@ -94,7 +94,7 @@ private func loomChannelDocuments(_ messages: [Message], channel: PeerId) -> [Lo
+ }
+ 
+ private func loomUpdatesVerify(_ content: Data, _ signature: Data, _ key: Data) -> Bool {
+-    #if APP_STORE
++    #if APP_STORE || !SPARKLE
+     if #available(macOS 10.15, *) {
+         return (try? Curve25519.Signing.PublicKey(rawRepresentation: key))?.isValidSignature(signature, for: content) == true
+     }
 diff --git a/Telegram-Mac/packages-integration/hooks/SettingsHooksInstall.swift b/Telegram-Mac/packages-integration/hooks/SettingsHooksInstall.swift
-index c432e6ff0..8a2c9bc39 100644
+index e4827d112..bb8ca64ef 100644
 --- a/Telegram-Mac/packages-integration/hooks/SettingsHooksInstall.swift
 +++ b/Telegram-Mac/packages-integration/hooks/SettingsHooksInstall.swift
-@@ -19,7 +19,7 @@ import InputDataUI
- import InputView
- import LocationUI
- import PremiumUI
+@@ -32,7 +32,7 @@ import PremiumUI
+ import Reactions
+ import SceneEffects
+ import SelectPeersUI
 -#if !APP_STORE
 +#if !APP_STORE && !NO_SPARKLE
  import Sparkle
  #endif
- import TelegramMediaUtils
-@@ -191,7 +191,7 @@ func installSettingsUIHooks() {
+ import SystemPermissions
+@@ -219,7 +219,7 @@ func installSettingsUIHooks() {
+     }, instantViewInAppLink: { link, webpage, anchor in
          return inAppLink.instantView(link: link, webpage: webpage, anchor: anchor)
-     }, appUpdateStateText: { state in
-         var text: String = ""
--        #if !APP_STORE
-+        #if !APP_STORE && !NO_SPARKLE
-         if let state = state as? AppUpdateState {
-             switch state.loadingState {
-             case let .loading(_, current, total):
-@@ -210,14 +210,14 @@ func installSettingsUIHooks() {
-         return text
      }, appUpdateState: {
-         let appUpdateState: Signal<Any?, NoError>
 -        #if APP_STORE
 +        #if APP_STORE || NO_SPARKLE
-             appUpdateState = .single(nil)
+         return .single(nil)
          #else
-         appUpdateState = appUpdateStateSignal |> map(Optional.init)
+         return appUpdateStateSignal |> map { state in
+@@ -236,7 +236,7 @@ func installSettingsUIHooks() {
+         }
          #endif
-         return appUpdateState
      }, pushAppUpdate: { navigation in
 -        #if !APP_STORE
 +        #if !APP_STORE && !NO_SPARKLE
          if let controller = AppUpdateViewController() {
              navigation.push(controller, false)
          }
-@@ -244,7 +244,7 @@ func makeSettingsShortcutListController(context: AccountContext) -> ViewControll
+@@ -340,7 +340,7 @@ func makeSettingsShortcutListController(context: AccountContext) -> ViewControll
      ShortcutListController(context: context)
  }
  
@@ -167,7 +192,7 @@ index c432e6ff0..8a2c9bc39 100644
      let item: SUAppcastItem?
      let status: AppUpdateLoomLibrary.Status
 diff --git a/Telegram-Mac/updater/AppUpdateViewController.swift b/Telegram-Mac/updater/AppUpdateViewController.swift
-index 3a08919c4..d38dd71e6 100644
+index 5be6825e3..55cfd4343 100644
 --- a/Telegram-Mac/updater/AppUpdateViewController.swift
 +++ b/Telegram-Mac/updater/AppUpdateViewController.swift
 @@ -1,4 +1,4 @@
@@ -176,36 +201,3 @@ index 3a08919c4..d38dd71e6 100644
  
  import Cocoa
  import FoundationUtils
-diff --git a/Telegram-Mac/packages-integration/hooks/LocalAgentHooksInstall.swift b/Telegram-Mac/packages-integration/hooks/LocalAgentHooksInstall.swift
-index 36aae0741..586d5b5d8 100644
---- a/Telegram-Mac/packages-integration/hooks/LocalAgentHooksInstall.swift
-+++ b/Telegram-Mac/packages-integration/hooks/LocalAgentHooksInstall.swift
-@@ -225,6 +225,7 @@ func installLocalAgentHooks() {
-             return .unavailable
-         }
-     }
-+    #if SPARKLE
-     hooks.updateStatus = {
-         return appUpdateStateSignal |> take(1) |> map { state -> [String: Any] in
-             switch state.loadingState {
-@@ -248,6 +249,7 @@ func installLocalAgentHooks() {
-         }
-     }
-     #endif
-+    #endif
-     AppActions.register(.localAgentAppAppearance) { context, _ in
-         let accountManager = context.sharedContext.accountManager
-         return combineLatest(autoNightSettings(accountManager: accountManager) |> take(1), themeUnmodifiedSettings(accountManager: accountManager) |> take(1), SettingsAgentAppearance.themes(context: context)) |> deliverOnMainQueue |> map { night, settings, themes -> [String: Any] in
-diff --git a/Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift b/Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift
-index 9a29cc1c5..5541d1709 100644
---- a/Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift
-+++ b/Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift
-@@ -91,7 +91,7 @@ private func loomChannelDocuments(_ messages: [Message], channel: PeerId) -> [Lo
- }
- 
- private func loomUpdatesVerify(_ content: Data, _ signature: Data, _ key: Data) -> Bool {
--    #if APP_STORE
-+    #if APP_STORE || !SPARKLE
-     if #available(macOS 10.15, *) {
-         return (try? Curve25519.Signing.PublicKey(rawRepresentation: key))?.isValidSignature(signature, for: content) == true
-     }

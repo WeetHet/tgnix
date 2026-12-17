@@ -82,6 +82,9 @@ stdenv.mkDerivation {
 
   postUnpack = ''
     chmod -R u+w "$sourceRoot"
+    rm -r "$sourceRoot/submodules/telegram-ios"
+    cp -R ${sources.telegram-ios} "$sourceRoot/submodules/telegram-ios"
+    chmod -R u+w "$sourceRoot/submodules/telegram-ios"
   '';
 
   patches = [
@@ -99,7 +102,6 @@ stdenv.mkDerivation {
     ./patches/0008-read-api-credentials-at-runtime.patch
     ./patches/0009-remove-dictator.patch
     ./patches/0010-remove-loom-editor.patch
-    ./patches/0011-expose-account-manager-shared-queue.patch
     ./patches/0012-instant-text-selection.patch
   ];
 
@@ -127,6 +129,8 @@ stdenv.mkDerivation {
 
     cp -r ${lean4}/include "$ios/third-party/lean-runtime/lean/include"
     chmod -R u+w "$ios/third-party/lean-runtime/lean/include"
+
+    ln -sf ${sources.tinyasr}/include/tinyasr.h packages/TinyASR/Sources/TinyASR/include/TinyASRLibrary.h
 
     substitute ${./Package.swift.in} Package.swift \
       --subst-var-by deploymentTarget ${stdenv.hostPlatform.darwinMinVersion}

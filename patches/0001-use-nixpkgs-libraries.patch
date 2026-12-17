@@ -1,3 +1,71 @@
+diff --git a/packages/CallsMediaIsolation/Package.swift b/packages/CallsMediaIsolation/Package.swift
+index 63c077cd3..9861b8c0f 100644
+--- a/packages/CallsMediaIsolation/Package.swift
++++ b/packages/CallsMediaIsolation/Package.swift
+@@ -2,8 +2,12 @@
+ import PackageDescription
+ import Foundation
+ 
+-let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..").standardized.path
+-let headers = ["submodules/tg_owt/deps/libyuv", "submodules/tg_owt/deps/libsrtp", "submodules/tg_owt/src", "submodules/tg_owt/deps/abseil-cpp", "core-xprojects/libopus/build/libopus/include/opus", "core-xprojects/libopus/build/libopus/webrtc"]
++let headers = [
++    "@webrtcInclude@",
++    "@webrtcInclude@/third_party/abseil-cpp",
++    "@webrtcInclude@/third_party/libyuv/include",
++    "@webrtcInclude@/third_party/libsrtp/include",
++]
+ let webrtcDefines: KeyValuePairs<String, String> = [
+     "WEBRTC_POSIX": "1",
+     "WEBRTC_MAC": "1",
+@@ -31,14 +35,14 @@ let webrtcDefines: KeyValuePairs<String, String> = [
+     "BWE_TEST_LOGGING_COMPILE_TIME_ENABLE": "0",
+     "HAVE_NETINET_IN_H": "1"
+ ]
+-let settings: [CXXSetting] = [.unsafeFlags(headers.flatMap { ["-I", root + "/" + $0] })] + webrtcDefines.map { .define($0.key, to: $0.value) }
++let settings: [CXXSetting] = [.headerSearchPath("include"), .unsafeFlags(headers.flatMap { ["-I", $0] })] + webrtcDefines.map { .define($0.key, to: $0.value) }
+ 
+ let package = Package(
+     name: "CallsMediaIsolation",
+     platforms: [.macOS(.v10_13)],
+     products: [.library(name: "CallsRemoteVideoClient", targets: ["CallsRemoteVideoClient"])],
+     targets: [
+-        .target(name: "CallsRemoteVideoClient", path: ".", sources: ["audio/Playout.mm", "audio/Mixer.mm", "audio/Proxy.mm", "audio/XpcTransport.mm", "remote/Proxy.mm", "remote/XpcTransport.mm", "src/CallsMediaTransport.mm"], publicHeadersPath: "include", cxxSettings: settings, linkerSettings: [.linkedFramework("IOSurface"), .linkedFramework("CoreVideo"), .linkedFramework("Foundation")])
++        .target(name: "CallsRemoteVideoClient", path: ".", sources: ["audio/Playout.mm", "audio/Mixer.mm", "audio/Proxy.mm", "audio/XpcTransport.mm", "remote/Proxy.mm", "remote/XpcTransport.mm", "src/CallsMediaTransport.mm"], publicHeadersPath: "no-public-headers", cxxSettings: settings, linkerSettings: [.linkedFramework("IOSurface"), .linkedFramework("CoreVideo"), .linkedFramework("Foundation")])
+     ],
+     cxxLanguageStandard: .cxx20
+ )
+diff --git a/packages/CallsMediaIsolation/no-public-headers/.keep b/packages/CallsMediaIsolation/no-public-headers/.keep
+new file mode 100644
+index 000000000..368cc6efa
+--- /dev/null
++++ b/packages/CallsMediaIsolation/no-public-headers/.keep
+@@ -0,0 +1 @@
++# keep
+diff --git a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m
+index 99f7559a7..30fa0fbc9 100644
+--- a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m
++++ b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m
+@@ -1,7 +1,7 @@
+ #import "ImageDecodeNative.h"
+ #import "ImageDecodeWebPBudget.h"
+-#import "decode.h"
+-#import "demux.h"
++#import <webp/decode.h>
++#import <webp/demux.h>
+ 
+ @implementation ImageDecodeWebP {
+     NSData *_data;
+diff --git a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c
+index 59bf53d1b..d3742a1b1 100644
+--- a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c
++++ b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c
+@@ -1,5 +1,5 @@
+ #include "ImageDecodeWebPBudget.h"
+-#include "encode.h"
++#include <webp/encode.h>
+ #include <pthread.h>
+ #include <stdatomic.h>
+ #include <stdint.h>
 diff --git a/packages/TLottie/Package.swift b/packages/TLottie/Package.swift
 index 43aedf937..df6f49da6 100644
 --- a/packages/TLottie/Package.swift
@@ -159,6 +227,90 @@ index c155b9383..aa7975a8f 100644
  
  let package = Package(
      name: "WalletBackupCrypto",
+diff --git a/submodules/telegram-ios/third-party/lean-runtime/Package.swift b/submodules/telegram-ios/third-party/lean-runtime/Package.swift
+index 8b79dd138..d7313ec2d 100644
+--- a/submodules/telegram-ios/third-party/lean-runtime/Package.swift
++++ b/submodules/telegram-ios/third-party/lean-runtime/Package.swift
+@@ -1,7 +1,4 @@
+ // swift-tools-version:5.5
+-// The Lean runtime for SwiftPM consumers of TelegramCore (Telegram-Mac): the same sources and settings as BUILD
+-// (VENDOR.md). LeanSyncCore (submodules/TelegramCore/SyncCore/Package.swift) depends on it.
+-
+ import PackageDescription
+ 
+ let package = Package(
+@@ -11,55 +8,18 @@ let package = Package(
+         .library(name: "LeanRuntime", targets: ["LeanRuntime"]),
+     ],
+     targets: [
+-        .target(
+-            name: "LeanUV",
+-            path: "libuv",
+-            sources: ["src"],
+-            publicHeadersPath: "include",
+-            cSettings: [
+-                .headerSearchPath("src"),
+-                .define("_DARWIN_UNLIMITED_SELECT", to: "1"),
+-                .define("_DARWIN_USE_64_BIT_INODE", to: "1"),
+-                .define("_FILE_OFFSET_BITS", to: "64"),
+-                .define("_LARGEFILE_SOURCE"),
+-                .unsafeFlags(["-O3", "-DNDEBUG", "-std=gnu90", "-fvisibility=hidden", "-fno-strict-aliasing", "-w"]),
+-            ]
+-        ),
+-        .target(
+-            name: "LeanMimalloc",
+-            path: "mimalloc",
+-            sources: ["lean_static.cpp"],
+-            publicHeadersPath: "include",
+-            cxxSettings: [
+-                .define("MI_SHARED_LIB"),
+-                .define("MI_SHARED_LIB_EXPORT"),
+-                .define("MI_WIN_NOREDIRECT"),
+-                .define("MI_SECURE", to: "0"),
+-                .unsafeFlags(["-O3", "-DNDEBUG", "-w"]),
+-            ]
+-        ),
+         .target(
+             name: "LeanRuntime",
+-            dependencies: ["LeanUV", "LeanMimalloc"],
+             path: "lean",
+-            exclude: ["runtime/CMakeLists.txt"],
+-            sources: ["runtime"],
++            sources: ["shim.c"],
+             publicHeadersPath: "include",
+-            cxxSettings: [
+-                .headerSearchPath("."),
+-                .headerSearchPath("../mimalloc/src"),
+-                .headerSearchPath("../mimalloc/include"),
+-                .define("LEAN_EXPORTING"),
+-                .define("LEAN_MULTI_THREAD"),
+-                .define("__CLANG__"),
+-                .define("MI_SHARED_LIB"),
+-                .define("MI_SHARED_LIB_EXPORT"),
+-                .define("MI_WIN_NOREDIRECT"),
+-                .define("MI_SECURE", to: "0"),
+-                .unsafeFlags(["-O3", "-DNDEBUG", "-fvisibility=hidden", "-fvisibility-inlines-hidden", "-ffp-contract=off", "-w"]),
+-            ],
+-            linkerSettings: [.linkedLibrary("c++")]
++            linkerSettings: [
++                .unsafeFlags(["-L@lean4Lib@"]),
++                .linkedLibrary("leanrt"),
++                .linkedLibrary("gmp"),
++                .linkedLibrary("uv"),
++                .linkedLibrary("c++"),
++            ]
+         ),
+-    ],
+-    cxxLanguageStandard: .cxx20
++    ]
+ )
+diff --git a/submodules/telegram-ios/third-party/lean-runtime/lean/shim.c b/submodules/telegram-ios/third-party/lean-runtime/lean/shim.c
+new file mode 100644
+index 000000000..bbd84f15c
+--- /dev/null
++++ b/submodules/telegram-ios/third-party/lean-runtime/lean/shim.c
+@@ -0,0 +1 @@
++/* empty shim for SwiftPM C target */
 diff --git a/submodules/telegram-ios/third-party/td/TdBinding/Package.swift b/submodules/telegram-ios/third-party/td/TdBinding/Package.swift
 index 186bb367e..e8aa0e94a 100644
 --- a/submodules/telegram-ios/third-party/td/TdBinding/Package.swift
@@ -173,7 +325,7 @@ index 186bb367e..e8aa0e94a 100644
      ],
      cxxLanguageStandard: .cxx20
 diff --git a/submodules/tgcalls/Package.swift b/submodules/tgcalls/Package.swift
-index 4759f10f7..345797210 100644
+index 4759f10f7..9443f35b6 100644
 --- a/submodules/tgcalls/Package.swift
 +++ b/submodules/tgcalls/Package.swift
 @@ -1,8 +1,21 @@
@@ -232,203 +384,8 @@ index 4759f10f7..345797210 100644
  
                  
                  .define("WEBRTC_POSIX", to: "1", nil),
-diff --git a/packages/CallsMediaIsolation/Package.swift b/packages/CallsMediaIsolation/Package.swift
-index 63c077cd3..b3c872224 100644
---- a/packages/CallsMediaIsolation/Package.swift
-+++ b/packages/CallsMediaIsolation/Package.swift
-@@ -2,8 +2,12 @@
- import PackageDescription
- import Foundation
- 
--let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..").standardized.path
--let headers = ["submodules/tg_owt/deps/libyuv", "submodules/tg_owt/deps/libsrtp", "submodules/tg_owt/src", "submodules/tg_owt/deps/abseil-cpp", "core-xprojects/libopus/build/libopus/include/opus", "core-xprojects/libopus/build/libopus/webrtc"]
-+let headers = [
-+    "@webrtcInclude@",
-+    "@webrtcInclude@/third_party/abseil-cpp",
-+    "@webrtcInclude@/third_party/libyuv/include",
-+    "@webrtcInclude@/third_party/libsrtp/include",
-+]
- let webrtcDefines: KeyValuePairs<String, String> = [
-     "WEBRTC_POSIX": "1",
-     "WEBRTC_MAC": "1",
-@@ -31,14 +35,14 @@ let webrtcDefines: KeyValuePairs<String, String> = [
-     "BWE_TEST_LOGGING_COMPILE_TIME_ENABLE": "0",
-     "HAVE_NETINET_IN_H": "1"
- ]
--let settings: [CXXSetting] = [.unsafeFlags(headers.flatMap { ["-I", root + "/" + $0] })] + webrtcDefines.map { .define($0.key, to: $0.value) }
-+let settings: [CXXSetting] = [.headerSearchPath("include"), .unsafeFlags(headers.flatMap { ["-I", $0] })] + webrtcDefines.map { .define($0.key, to: $0.value) }
- 
- let package = Package(
-     name: "CallsMediaIsolation",
-     platforms: [.macOS(.v10_13)],
-     products: [.library(name: "CallsRemoteVideoClient", targets: ["CallsRemoteVideoClient"])],
-     targets: [
--        .target(name: "CallsRemoteVideoClient", path: ".", sources: ["audio/Playout.mm", "audio/Mixer.mm", "audio/Proxy.mm", "audio/XpcTransport.mm", "remote/Proxy.mm", "remote/XpcTransport.mm", "src/CallsMediaTransport.mm"], publicHeadersPath: "include", cxxSettings: settings, linkerSettings: [.linkedFramework("IOSurface"), .linkedFramework("CoreVideo"), .linkedFramework("Foundation")])
-+        .target(name: "CallsRemoteVideoClient", path: ".", sources: ["audio/Playout.mm", "audio/Mixer.mm", "audio/Proxy.mm", "audio/XpcTransport.mm", "remote/Proxy.mm", "remote/XpcTransport.mm", "src/CallsMediaTransport.mm"], publicHeadersPath: "no-public-headers", cxxSettings: settings, linkerSettings: [.linkedFramework("IOSurface"), .linkedFramework("CoreVideo"), .linkedFramework("Foundation")])
-     ],
-     cxxLanguageStandard: .cxx20
- )
-diff --git a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m
-index b7011bf7b..7d9ddafdf 100644
---- a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m
-+++ b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeNative.m
-@@ -1,7 +1,7 @@
- #import "ImageDecodeNative.h"
- #import "ImageDecodeWebPBudget.h"
--#import "decode.h"
--#import "demux.h"
-+#import <webp/decode.h>
-+#import <webp/demux.h>
- 
- @implementation ImageDecodeWebP {
-     NSData *_data;
-diff --git a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c
-index a276af48f..bc3523da2 100644
---- a/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c
-+++ b/packages/ImageDecodeXPC/Sources/ImageDecodeNative/ImageDecodeWebPBudget.c
-@@ -1,5 +1,5 @@
- #include "ImageDecodeWebPBudget.h"
--#include "encode.h"
-+#include <webp/encode.h>
- #include <pthread.h>
- #include <stdatomic.h>
- #include <stdint.h>
-diff --git a/packages/SharedCore/Sources/SharedCoreExports/SharedCoreExports.c b/packages/SharedCore/Sources/SharedCoreExports/SharedCoreExports.c
-index 99c3aa4e4..10c2fcd05 100644
---- a/packages/SharedCore/Sources/SharedCoreExports/SharedCoreExports.c
-+++ b/packages/SharedCore/Sources/SharedCoreExports/SharedCoreExports.c
-@@ -38,8 +38,8 @@ extern void BN_set_word(void);
- extern void BN_sub_word(void);
- extern void BN_to_ASN1_INTEGER(void);
- extern void CRYPTO_ctr128_encrypt(void);
--extern void FIPS_mode(void);
--extern void FIPS_mode_set(void);
-+extern void EVP_default_properties_is_fips_enabled(void);
-+extern void EVP_default_properties_enable_fips(void);
- extern void MD5(void);
- extern void d2i_X509(void);
- extern void DTLS_method(void);
-@@ -79,7 +79,7 @@ extern void EVP_EncryptUpdate(void);
- extern void EVP_MD_CTX_free(void);
- extern void EVP_MD_CTX_new(void);
- extern void EVP_MD_CTX_reset(void);
--extern void EVP_MD_size(void);
-+extern void EVP_MD_get_size(void);
- extern void EVP_md5(void);
- extern void EVP_PKEY_assign(void);
- extern void EVP_PKEY_CTX_free(void);
-@@ -154,7 +154,7 @@ extern void SSL_get_current_cipher(void);
- extern void SSL_get_error(void);
- extern void SSL_get_ex_data(void);
- extern void SSL_get_ex_data_X509_STORE_CTX_idx(void);
--extern void SSL_get_peer_certificate(void);
-+extern void SSL_get1_peer_certificate(void);
- extern void SSL_get_selected_srtp_profile(void);
- extern void SSL_get_verify_result(void);
- extern void SSL_new(void);
-@@ -237,8 +237,8 @@ __attribute__((used)) static void (*const sharedcore_openssl[])(void) = {
-     BN_sub_word,
-     BN_to_ASN1_INTEGER,
-     CRYPTO_ctr128_encrypt,
--    FIPS_mode,
--    FIPS_mode_set,
-+    EVP_default_properties_is_fips_enabled,
-+    EVP_default_properties_enable_fips,
-     MD5,
-     d2i_X509,
-     DTLS_method,
-@@ -278,7 +278,7 @@ __attribute__((used)) static void (*const sharedcore_openssl[])(void) = {
-     EVP_MD_CTX_free,
-     EVP_MD_CTX_new,
-     EVP_MD_CTX_reset,
--    EVP_MD_size,
-+    EVP_MD_get_size,
-     EVP_md5,
-     EVP_PKEY_assign,
-     EVP_PKEY_CTX_free,
-@@ -353,7 +353,7 @@ __attribute__((used)) static void (*const sharedcore_openssl[])(void) = {
-     SSL_get_error,
-     SSL_get_ex_data,
-     SSL_get_ex_data_X509_STORE_CTX_idx,
--    SSL_get_peer_certificate,
-+    SSL_get1_peer_certificate,
-     SSL_get_selected_srtp_profile,
-     SSL_get_verify_result,
-     SSL_new,
-diff --git a/submodules/telegram-ios/third-party/lean-runtime/Package.swift b/submodules/telegram-ios/third-party/lean-runtime/Package.swift
-index cd3aae4a3..b82210747 100644
---- a/submodules/telegram-ios/third-party/lean-runtime/Package.swift
-+++ b/submodules/telegram-ios/third-party/lean-runtime/Package.swift
-@@ -1,7 +1,4 @@
- // swift-tools-version:5.5
--// The Lean runtime for SwiftPM consumers of TelegramCore (Telegram-Mac): the same sources and settings as BUILD
--// (VENDOR.md). LeanSyncCore (submodules/TelegramCore/SyncCore/Package.swift) depends on it.
--
- import PackageDescription
- 
- let package = Package(
-@@ -11,50 +8,18 @@ let package = Package(
-         .library(name: "LeanRuntime", targets: ["LeanRuntime"]),
-     ],
-     targets: [
--        .target(
--            name: "LeanUV",
--            path: "libuv",
--            sources: ["src"],
--            publicHeadersPath: "include",
--            cSettings: [
--                .headerSearchPath("src"),
--                .define("_DARWIN_UNLIMITED_SELECT", to: "1"),
--                .define("_DARWIN_USE_64_BIT_INODE", to: "1"),
--                .define("_FILE_OFFSET_BITS", to: "64"),
--                .define("_LARGEFILE_SOURCE"),
--                .unsafeFlags(["-O3", "-DNDEBUG", "-std=gnu90", "-fvisibility=hidden", "-fno-strict-aliasing", "-w"]),
--            ]
--        ),
--        .target(
--            name: "LeanMimalloc",
--            path: "mimalloc",
--            sources: ["lean_static.cpp"],
--            publicHeadersPath: "include",
--            cxxSettings: [
--                .define("MI_SHARED_LIB"),
--                .define("MI_SHARED_LIB_EXPORT"),
--                .define("MI_WIN_NOREDIRECT"),
--                .define("MI_SECURE", to: "0"),
--                .unsafeFlags(["-O3", "-DNDEBUG", "-w"]),
--            ]
--        ),
-         .target(
-             name: "LeanRuntime",
--            dependencies: ["LeanUV", "LeanMimalloc"],
-             path: "lean",
--            exclude: ["runtime/CMakeLists.txt"],
--            sources: ["runtime"],
-+            sources: ["shim.c"],
-             publicHeadersPath: "include",
--            cxxSettings: [
--                .headerSearchPath("."),
--                .define("LEAN_EXPORTING"),
--                // Without it, start-up never returns from uv_run (VENDOR.md).
--                .define("LEAN_MULTI_THREAD"),
--                .define("__CLANG__"),
--                .unsafeFlags(["-O3", "-DNDEBUG", "-fvisibility=hidden", "-fvisibility-inlines-hidden", "-ffp-contract=off", "-w"]),
--            ],
--            linkerSettings: [.linkedLibrary("c++")]
-+            linkerSettings: [
-+                .unsafeFlags(["-L@lean4Lib@"]),
-+                .linkedLibrary("leanrt"),
-+                .linkedLibrary("gmp"),
-+                .linkedLibrary("uv"),
-+                .linkedLibrary("c++"),
-+            ]
-         ),
--    ],
--    cxxLanguageStandard: .cxx20
-+    ]
- )
 diff --git a/third-party/twidget/Package.swift b/third-party/twidget/Package.swift
-index a37b33c34..138a86d02 100644
+index 5c1876cce..505d7a2f2 100644
 --- a/third-party/twidget/Package.swift
 +++ b/third-party/twidget/Package.swift
 @@ -3,8 +3,8 @@
@@ -442,15 +399,3 @@ index a37b33c34..138a86d02 100644
  let hardenedCSettings: [CSetting] = [.unsafeFlags(hardenedCFlags)]
  let hardenedCxxSettings: [CXXSetting] = [.define("_LIBCPP_HARDENING_MODE", to: "_LIBCPP_HARDENING_MODE_FAST"), .unsafeFlags(hardenedCxxFlags)]
  
-diff --git a/packages/CallsMediaIsolation/no-public-headers/.keep b/packages/CallsMediaIsolation/no-public-headers/.keep
-new file mode 100644
---- /dev/null
-+++ b/packages/CallsMediaIsolation/no-public-headers/.keep
-@@ -0,0 +1,1 @@
-+# keep
-diff --git a/submodules/telegram-ios/third-party/lean-runtime/lean/shim.c b/submodules/telegram-ios/third-party/lean-runtime/lean/shim.c
-new file mode 100644
---- /dev/null
-+++ b/submodules/telegram-ios/third-party/lean-runtime/lean/shim.c
-@@ -0,0 +1,1 @@
-+/* empty shim for SwiftPM C target */

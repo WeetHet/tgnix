@@ -1,63 +1,16 @@
-diff -ruN a/packages/WalletEngine/Package.swift b/packages/WalletEngine/Package.swift
---- a/packages/WalletEngine/Package.swift	2026-11-24 22:04:04
-+++ b/packages/WalletEngine/Package.swift	2026-11-24 22:04:04
-@@ -11,13 +11,9 @@
-             targets: ["WalletEngineFFI"]),
-     ],
-     targets: [
--        .binaryTarget(
--            name: "wallet_engineFFI",
--            path: "wallet_engineFFI.xcframework"
--        ),
-         .target(
-             name: "WalletEngineFFI",
--            dependencies: ["wallet_engineFFI"],
-+            dependencies: [],
-             swiftSettings: [
-                 .swiftLanguageMode(.v6),
-             ],
-diff -ruN a/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift b/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift
---- a/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift	2026-11-24 22:04:04
-+++ b/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift	2026-11-24 22:04:04
-@@ -18,9 +18,6 @@
-         .package(name: "WebProxyTransport", path: "../WebProxyTransport"),
-     ],
-     targets: [
--        .binaryTarget(
--            name: "MTProtoEngineFFI",
--            path: "MTProtoEngineFFI.xcframework"),
-         .target(
-             name: "MTProtoRustEngineMapping",
-             dependencies: [],
-@@ -28,7 +25,6 @@
-         .target(
-             name: "MTProtoRustEngine",
-             dependencies: [
--                "MTProtoEngineFFI",
-                 "MTProtoRustEngineMapping",
-                 .product(name: "TelegramCore", package: "TelegramCore", condition: nil),
-                 .product(name: "MtProtoKit", package: "MtProtoKit", condition: nil),
-@@ -44,7 +40,6 @@
-             name: "MTProtoRustEngineTests",
-             dependencies: [
-                 "MTProtoRustEngine",
--                "MTProtoEngineFFI",
-                 "MTProtoRustEngineMapping",
-                 .product(name: "TelegramCore", package: "TelegramCore", condition: nil),
-                 .product(name: "MtProtoKit", package: "MtProtoKit", condition: nil),
 diff --git a/packages/OnDeviceSpeech/Package.swift b/packages/OnDeviceSpeech/Package.swift
-index ae248e355..30f954aaf 100644
+index d73424aea..5b51530b6 100644
 --- a/packages/OnDeviceSpeech/Package.swift
 +++ b/packages/OnDeviceSpeech/Package.swift
-@@ -9,7 +9,7 @@ let package = Package(
-         .package(name: "SharedCore", path: "../SharedCore"),
+@@ -10,7 +10,7 @@ let package = Package(
+         .package(path: "../ApiCredentials"),
      ],
      targets: [
 -        .target(name: "SpeechNative", linkerSettings: [.linkedLibrary("z")]),
 +        .target(name: "SpeechNative", linkerSettings: [.linkedLibrary("z"), .linkedLibrary("telegram_speech")]),
          .target(
              name: "OnDeviceSpeech",
-             dependencies: ["SpeechNative", .product(name: "SharedCore", package: "SharedCore")]
+             dependencies: ["SpeechNative", .product(name: "SharedCore", package: "SharedCore"), .product(name: "ApiCredentials", package: "ApiCredentials")]
 diff --git a/packages/TinyASR/Package.swift b/packages/TinyASR/Package.swift
 index d218f5ff2..9f9c8d759 100644
 --- a/packages/TinyASR/Package.swift
@@ -85,8 +38,57 @@ index d218f5ff2..9f9c8d759 100644
                  .linkedLibrary("tinyasr"),
              ]),
      ]
+diff --git a/packages/WalletEngine/Package.swift b/packages/WalletEngine/Package.swift
+index 864d32636..0f36b9a45 100644
+--- a/packages/WalletEngine/Package.swift
++++ b/packages/WalletEngine/Package.swift
+@@ -11,13 +11,9 @@ let package = Package(
+             targets: ["WalletEngineFFI"]),
+     ],
+     targets: [
+-        .binaryTarget(
+-            name: "wallet_engineFFI",
+-            path: "wallet_engineFFI.xcframework"
+-        ),
+         .target(
+             name: "WalletEngineFFI",
+-            dependencies: ["wallet_engineFFI"],
++            dependencies: [],
+             swiftSettings: [
+                 .swiftLanguageMode(.v6),
+             ],
+diff --git a/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift b/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift
+index 04fa945d0..afb6b76d9 100644
+--- a/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift
++++ b/submodules/telegram-ios/submodules/MTProtoRustEngine/Package.swift
+@@ -14,9 +14,6 @@ let package = Package(
+         .package(name: "SharedCore", path: "../../../../packages/SharedCore"),
+     ],
+     targets: [
+-        .binaryTarget(
+-            name: "MTProtoEngineFFI",
+-            path: "MTProtoEngineFFI.xcframework"),
+         .target(
+             name: "MTProtoRustEngineMapping",
+             dependencies: [],
+@@ -24,7 +21,6 @@ let package = Package(
+         .target(
+             name: "MTProtoRustEngine",
+             dependencies: [
+-                "MTProtoEngineFFI",
+                 "MTProtoRustEngineMapping",
+                 .product(name: "SharedCore", package: "SharedCore"),
+             ],
+@@ -37,7 +33,6 @@ let package = Package(
+             name: "MTProtoRustEngineTests",
+             dependencies: [
+                 "MTProtoRustEngine",
+-                "MTProtoEngineFFI",
+                 "MTProtoRustEngineMapping",
+                 .product(name: "SharedCore", package: "SharedCore"),
+             ],
 diff --git a/third-party/twidget/Package.swift b/third-party/twidget/Package.swift
-index 5c1876cce..a37b33c34 100644
+index 505d7a2f2..138a86d02 100644
 --- a/third-party/twidget/Package.swift
 +++ b/third-party/twidget/Package.swift
 @@ -15,7 +15,7 @@ let widgetSandbox: Package.Dependency = widgetSandboxSource.contains("://") || w

@@ -1,6 +1,7 @@
 {
   lib,
   config,
+  applyPatches,
   fetchFromGitHub,
   writeText,
 }:
@@ -11,21 +12,18 @@ let
     "submodules/libprisma"
     "submodules/tlottie"
     "submodules/nova"
-    "submodules/tinyasr"
     "third-party/twidget"
     "third-party/widget-sandbox"
-    "third-party/mtproto-engine"
     "third-party/wallet-engine/wallet-engine"
     "packages/ios/Sources/CQuickJS/quickjs"
     "packages/Loom"
+    "tools/agent-harness"
     ":(exclude)submodules/tlottie/tlottie"
   ];
 
   gitConfig = writeText "telegram-macos-gitconfig" (
     lib.generators.toGitINI (
       {
-        url."https://github.com/".insteadOf = "git@github.com:";
-        url."https://github.com/TelegramMessenger/Telegram-iOS.git".insteadOf = "git@gitlab.com:peter-iakovlev/telegram-ios.git";
         submodule.active = activeSubmodules;
       }
       // lib.optionalAttrs (config.gitConfigFile != null) {
@@ -38,21 +36,37 @@ rec {
   telegram-macos = fetchFromGitHub {
     owner = "TelegramMessenger";
     repo = "telegram-macos";
-    rev = "098396daad7ba81619a4bd64d920c0791a2c7dc3";
+    rev = "46a3378ec05122a2adddd6ba32e0419f6c770a26";
     fetchSubmodules = true;
     gitConfigFile = gitConfig;
-    hash = "sha256-zt7zBoyGEYIeMQ1FVVK8VbfAv8Oag0ojKPtERr4WN04=";
+    hash = "sha256-WjLxVhkwCA7IQOOeQGRP9c9Bf61kJEImLKmTvqMZHn0=";
   };
 
-  telegram-ios = "${telegram-macos}/submodules/telegram-ios";
+  telegram-ios = applyPatches {
+    name = "telegram-ios-source";
+    src = "${telegram-macos}/submodules/telegram-ios";
+    patches = [ "${telegram-macos}/scripts/telegram-ios-macos.patch" ];
+  };
   libprisma = "${telegram-macos}/submodules/libprisma";
   tlottie = "${telegram-macos}/submodules/tlottie";
   nova = "${telegram-macos}/submodules/nova";
-  tinyasr = "${telegram-macos}/submodules/tinyasr";
   litehtml-html5 = "${telegram-macos}/third-party/twidget/litehtml/html5";
   speech-native = "${telegram-macos}/third-party/speech-native";
-  mtproto-engine = "${telegram-ios}/third-party/mtproto-engine";
   wallet-engine = "${telegram-ios}/third-party/wallet-engine/wallet-engine";
+
+  mtproto-engine = fetchFromGitHub {
+    owner = "TelegramMessenger";
+    repo = "mtproto-engine";
+    rev = "f2807beb89bc0d33dd4613a1d6297fa1096f7362";
+    hash = "sha256-gb6dEYrA51zbX2q8p1C59rFhvw4AdmEvDA3pl5wUBtY=";
+  };
+
+  tinyasr = fetchFromGitHub {
+    owner = "dkaraush";
+    repo = "tinyasr";
+    rev = "58079749c5b6b7a42b5fba3a7d14f9e65af2baa1";
+    hash = "sha256-9UQ/0piC7yLVqaIu959UOy0S2nuFvxUPKUNCuwEDuFk=";
+  };
 
   tinylid = fetchFromGitHub {
     owner = "dkaraush";
